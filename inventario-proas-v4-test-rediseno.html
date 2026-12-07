@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Inventario PROAS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:#eee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:12px;max-width:640px;margin:0 auto}
+h1{margin:6px 0 2px;font-size:26px}
+small{color:#aaa}
+.sync{color:#34a853;font-size:13px;font-weight:700}
+.hidden{display:none!important}
+.btn{display:block;width:100%;padding:16px;margin:10px 0;font-size:19px;font-weight:700;border:0;border-radius:14px;cursor:pointer}
+.blue{background:#1a73e8;color:#fff}
+.green{background:#188038;color:#fff}
+.yellow{background:#f9ab00;color:#111}
+.grey{background:#3c4043;color:#fff}
+.red{background:#d93025;color:#fff}
+.card{background:#1f1f1f;border-radius:14px;padding:14px;margin:12px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #333}
+.row:last-child{border-bottom:0}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block;flex:none}
+.verde{background:#34a853}.amarillo{background:#f9ab00}.rojo{background:#ea4335}
+.num{width:76px;font-size:20px;padding:8px;border-radius:10px;border:1px solid #555;background:#111;color:#fff;text-align:center}
+.prod{font-weight:700;font-size:16px}
+.sub{color:#aaa;font-size:13px}
+.big{font-size:22px;font-weight:800}
+.storeTitle{font-size:20px;font-weight:800}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:13px;font-weight:700;color:#111}
+.b-verde{background:#34a853}.b-amarillo{background:#f9ab00}.b-rojo{background:#ea4335;color:#fff}
+.tot{display:flex;justify-content:space-between;padding:6px 0;font-size:16px}
+.tot b{font-size:17px}
+.field{width:100%;font-size:17px;padding:12px;border-radius:10px;border:1px solid #555;background:#111;color:#fff;margin:6px 0;box-sizing:border-box}
+</style>
+</head>
+<body>
+<h1>📦 Inventario PROAS</h1>
+<small>Control de productos de las 6 tiendas • v4</small> <span id="syncTxt" class="sync">● Sincronizando...</span>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="card">
+    <div class="storeTitle">Entrar a Inventario PROAS</div>
+    <div class="sub">Tu usuario y tu contraseña. Cada quien tiene la suya.</div>
+    <input id="loginUser" class="field" placeholder="Usuario" autocomplete="username" autocapitalize="off">
+    <input id="loginPass" class="field" type="password" placeholder="Contraseña" autocomplete="current-password">
+    <button class="btn blue" onclick="hacerLogin()">Entrar</button>
+    <div id="loginErr" class="sub" style="color:#ea4335;text-align:center"></div>
+  </div>
+</div>
+
+<!-- MENÚ (oficina, tras entrar) -->
+<div id="home" class="hidden">
+  <div class="card" id="homeResumen" style="text-align:center"><div class="storeTitle">Resumen general (todas las tiendas)</div>
+    <div class="tot"><span>Piezas en inventario</span><b id="rPiezas">—</b></div>
+    <div class="tot"><span>Valor del inventario</span><b id="rValor">—</b></div>
+    <div class="tot"><span>Ganancia en inventario</span><b id="rGanInv">—</b></div>
+    <div class="tot"><span>Piezas que faltan</span><b id="rFalta">—</b></div>
+    <div class="tot"><span>Ganancia del resurtido</span><b id="rGanRes">—</b></div>
+  </div>
+  <div id="homeMenu"></div>
+</div>
+
+<!-- VISTA ENCARGADO -->
+<div id="encargado" class="hidden">
+  <button class="btn grey" id="encBack" onclick="salir()">← Salir</button>
+  <div id="encView"></div>
+</div>
+
+<!-- VISTA REPARTIDOR -->
+<div id="repartidor" class="hidden">
+  <button class="btn grey" onclick="show('home')">← Menú</button>
+  <h2>Listas por entregar</h2>
+  <div id="repView"></div>
+</div>
+
+<!-- VISTA TIENDAS (oficina) -->
+<div id="jefe" class="hidden">
+  <button class="btn grey" onclick="show('home')">← Menú</button>
+  <h2>📦 Reparto productos</h2>
+  <div id="jefeView"></div>
+</div>
+
+<!-- VISTA REPARTO -->
+<div id="reparto" class="hidden">
+  <button class="btn grey" onclick="show('jefe')">← Reparto productos</button>
+  <h2>📦 Repartir productos</h2>
+  <div id="repFormView"></div>
+</div>
+
+
+<!-- VISTA CATÁLOGO -->
+<div id="catalogo" class="hidden">
+  <button class="btn grey" id="catBack" onclick="show('home')">← Menú</button>
+  <h2>📦 Catálogo</h2>
+  <input id="catBuscar" class="field" placeholder="Buscar por id o por nombre..." oninput="renderCatalogo()">
+  <button class="btn green" id="catNuevoBtn" style="display:none" onclick="document.getElementById('catForm').scrollIntoView({behavior:'smooth'})">➕ Nuevo producto</button>
+  <div id="catView"></div>
+  <div id="catForm"></div>
+</div>
+
+<!-- VISTA USUARIOS -->
+<div id="usuarios" class="hidden">
+  <button class="btn grey" onclick="show('home')">← Menú</button>
+  <h2>👥 Usuarios</h2>
+  <div class="card"><div class="sub">Varios por tienda. El adm los da de alta aquí, les genera la contraseña y los desactiva cuando salen.</div>
+  <div id="usuariosView">Cargando usuarios...</div>
+  <div class="sub" style="margin-top:10px">Nuevo usuario</div>
+  <input id="nu_nombre" class="field" placeholder="Nombre (ej. Juan Pérez)">
+  <input id="nu_usuario" class="field" placeholder="Usuario (ej. juan)" autocapitalize="off">
+  <div class="row"><span class="sub">Clase</span><select id="nu_clase" onchange="cambioClase()" style="font-size:16px;padding:8px;border-radius:10px;background:#111;color:#fff;border:1px solid #555"><option value="tienda">Tienda</option><option value="supervisor">Supervisor</option><option value="adm">Oficina (adm)</option></select></div>
+  <div class="row" id="nu_tienda_row"><span class="sub">Tienda</span><select id="nu_tienda" style="font-size:16px;padding:8px;border-radius:10px;background:#111;color:#fff;border:1px solid #555"><option value="celaya">Parque Celaya</option><option value="sanluis">Sendero San Luis</option><option value="fiesta">Plaza Fiesta</option><option value="zamora">Local Zamora</option><option value="leon">Centro Max León</option><option value="orizaba">Local Orizaba</option></select></div>
+  <div id="nu_sup_row" style="display:none;margin-top:10px"><div class="sub">Tiendas que supervisa (marca varias)</div><label class="row"><input type="checkbox" class="nu_sup" value="celaya"> <span>Parque Celaya</span></label><label class="row"><input type="checkbox" class="nu_sup" value="sanluis"> <span>Sendero San Luis</span></label><label class="row"><input type="checkbox" class="nu_sup" value="fiesta"> <span>Plaza Fiesta</span></label><label class="row"><input type="checkbox" class="nu_sup" value="zamora"> <span>Local Zamora</span></label><label class="row"><input type="checkbox" class="nu_sup" value="leon"> <span>Centro Max León</span></label><label class="row"><input type="checkbox" class="nu_sup" value="orizaba"> <span>Local Orizaba</span></label></div>
+  <button class="btn green" onclick="crearUsuario()">➕ Dar de alta usuario</button>
+  <div id="nu_clave" class="sub" style="text-align:center"></div></div>
+</div>
+
+<!-- VISTA INCIDENCIAS -->
+<div id="incidencias" class="hidden">
+  <button class="btn grey" onclick="show('home')">← Menú</button>
+  <h2>⚠️ Incidencias reportadas</h2>
+  <div id="incView"></div>
+</div>
+
+<!-- VISTA MI CONTRASEÑA -->
+<div id="miclave" class="hidden">
+  <button class="btn grey" id="mcBack" onclick="show('home')">← Menú</button>
+  <h2>🔑 Cambiar mi contraseña</h2>
+  <div class="card">
+  <input id="mc_actual" class="field" type="password" placeholder="Contraseña actual" autocomplete="current-password">
+  <input id="mc_nueva" class="field" type="password" placeholder="Contraseña nueva (mínimo 6 caracteres)" autocomplete="new-password">
+  <input id="mc_nueva2" class="field" type="password" placeholder="Repite la contraseña nueva" autocomplete="new-password">
+  <button class="btn green" onclick="cambiarMiClave()">💾 Guardar nueva contraseña</button>
+  <div id="mc_msg" class="sub" style="text-align:center"></div></div>
+</div>
+
+<!-- VISTA PEDIR CONTEOS -->
+<div id="pedirconteos" class="hidden">
+  <button class="btn grey" onclick="show('home')">← Menú</button>
+  <h2>📋 Pedir conteo y pedido</h2>
+  <div class="card">
+  <div class="sub">Productos a contar</div>
+  <input id="pc_buscar" class="field" placeholder="Buscar producto para pedir..." oninput="renderPcProductos()">
+  <div id="pc_productos"></div>
+  <div class="sub" style="margin-top:10px">Tiendas</div>
+  <label class="row"><input type="checkbox" id="pc_todas" checked onchange="pcTodas()"> <span>Todas las tiendas</span></label>
+  <div id="pc_tiendas"></div>
+  <button class="btn blue" onclick="crearPedido()">📋 Pedir conteo y pedido</button>
+  <div id="pc_msg" class="sub" style="text-align:center"></div></div>
+  <h3>Pedidos abiertos</h3>
+  <div id="pc_lista"></div>
+</div>
+
+<!-- VISTA VER PEDIDOS -->
+<div id="verpedidos" class="hidden">
+  <button class="btn grey" onclick="show('home')">← Menú</button>
+  <h2>📋 Ver pedidos</h2>
+  <div id="vp_lista"></div>
+</div>
+
+<script>
+const PRODUCTOS=[
+ {id:'luz',nombre:'Luz Holograma',venta:189,costo:90},
+ {id:'cerezo',nombre:'Árbol Cerezo',venta:299,costo:130},
+ {id:'arreglo',nombre:'Arreglo Flores',venta:229,costo:110},
+ {id:'astro',nombre:'Astronauta Nebulosa',venta:299,costo:140},
+ {id:'diadema',nombre:'Diadema BOSSE',venta:499,costo:190}
+];
+const TIENDAS=[
+ {id:'celaya',nombre:'Parque Celaya',tipo:'Buena',encargado:'Ricardo Argentino',tel:'4613825525',ideal:{luz:10,cerezo:8,arreglo:15,astro:5,diadema:8},actual:{luz:2,cerezo:3,arreglo:7,astro:0,diadema:6}},
+ {id:'sanluis',nombre:'Sendero San Luis',tipo:'Buena',encargado:'Michel',tel:'4612735684',ideal:{luz:10,cerezo:8,arreglo:15,astro:5,diadema:8},actual:{luz:1,cerezo:2,arreglo:8,astro:1,diadema:10}},
+ {id:'fiesta',nombre:'Plaza Fiesta',tipo:'Regular',encargado:'Isaac',tel:'5636157119',ideal:{luz:7,cerezo:6,arreglo:10,astro:4,diadema:5},actual:{luz:2,cerezo:0,arreglo:4,astro:2,diadema:5}},
+ {id:'zamora',nombre:'Local Zamora',tipo:'Regular',encargado:'Carol',tel:'5636606330',ideal:{luz:7,cerezo:6,arreglo:10,astro:4,diadema:5},actual:{luz:2,cerezo:0,arreglo:4,astro:0,diadema:5}},
+ {id:'leon',nombre:'Centro Max León',tipo:'Baja',encargado:'Alberto',tel:'4792215359',ideal:{luz:6,cerezo:5,arreglo:10,astro:4,diadema:5},actual:{luz:10,cerezo:4,arreglo:1,astro:2,diadema:2}},
+ {id:'orizaba',nombre:'Local Orizaba',tipo:'Baja',encargado:'Adriana',tel:'2225171128',ideal:{luz:6,cerezo:5,arreglo:10,astro:4,diadema:5},actual:{luz:8,cerezo:4,arreglo:2,astro:1,diadema:0}}
+];
+const LS_KEY='inventario_proas_v2';
+const LS_ENV='inventario_proas_v2_envios';
+const SYNC_URL='https://script.google.com/macros/s/AKfycbyVw8Man4mrKojmn5BaNmfzK2XGvVuqh_F_HDuFysw-zpIlknzbRGjQspdvtUsjc-hrFA/exec';
+const CLAVE='inv-9b08b3966821559c8d13';
+const SEMILLA_ACT=1760000000000;
+const LS_SES='inventario_proas_v4_sesion';
+const LS_SES_PRINCIPAL_PRUEBA='inventario_proas_v4_sesion_principal_prueba';
+let SESION=null;
+let RESURTIDOS=[];
+let INCIDENCIAS=[];
+let PEDIDOS=[];
+let SOLICITUDES=[];
+let CONTEOS_CAPTURADOS=new Set(); // tienda|producto capturado en esta sesión (conteo a ciegas)
+let PEDIDO_CANTIDADES={};         // tienda|producto -> cuánto pide la tienda
+let PEDIDO_OBSERVACIONES={};      // tienda|producto -> pedido especial u observación
+let REP_PEDIR_GUARDANDO=false;
+let BODEGA={};
+let REPARTOS=[];
+let USUARIOS=[];
+let CATALOGO=[];
+let EDITANDO=null;
+let SUP_TIENDA=null;
+let VP_VISTA=null; // Ver pedidos: null, id de tienda o 'coincidencias'
+let AVISO_ABIERTO_TIENDA=null; // ventana limpia de aviso de producto
+let TIENDAS_TODO=new Set();
+function toggleTiendaTodo(tid){TIENDAS_TODO.has(tid)?TIENDAS_TODO.delete(tid):TIENDAS_TODO.add(tid);renderJefe();}
+function getSesion(){try{return JSON.parse(localStorage.getItem(LS_SES)||'null')}catch(e){return null}}
+function setSesion(s){SESION=s;if(s)localStorage.setItem(LS_SES,JSON.stringify(s));else localStorage.removeItem(LS_SES);}
+function salir(){AVISO_ABIERTO_TIENDA=null;setSesion(null);localStorage.removeItem(LS_SES_PRINCIPAL_PRUEBA);const b=document.getElementById('catBuscar');if(b)b.value='';show('login');}
+function esAppPrueba(){return typeof location!=='undefined'&&String(location.pathname||'').includes('inventario-proas-test');}
+function sesionPrincipalPrueba(){
+  try{
+    const s=JSON.parse(localStorage.getItem(LS_SES_PRINCIPAL_PRUEBA)||'null');
+    return s&&s.clase==='adm'&&s.token?s:null;
+  }catch(e){return null;}
+}
+async function cambiarAUsuarioFiestaPrueba(){
+  if(!esAppPrueba()||!SESION||SESION.clase!=='adm')return;
+  const principal=SESION;
+  setSync('Cambiando a Fiesta...');
+  try{
+    const res=await api({clave:CLAVE,accion:'cambiar_usuario_prueba',destino:'fiesta'});
+    if(!res||!res.ok)throw new Error('cambio');
+    localStorage.setItem(LS_SES_PRINCIPAL_PRUEBA,JSON.stringify(principal));
+    setSesion({usuario:res.usuario,nombre:res.nombre,clase:res.clase,tienda:res.tienda,token:res.token});
+    [...CONTEOS_CAPTURADOS].forEach(k=>{if(k.startsWith('fiesta|'))CONTEOS_CAPTURADOS.delete(k);});
+    const fiesta=TIENDAS.find(t=>t.id==='fiesta');
+    if(fiesta)PRODUCTOS.forEach(p=>{fiesta.actual[p.id]=null;});
+    entrarPorRol();
+    await sincronizar();
+  }catch(e){
+    alert('No se pudo cambiar al usuario Fiesta. Revisa tu conexión e inténtalo otra vez.');
+    setSync('Sincronizado');
+  }
+}
+async function cambiarAUsuarioPrincipalPrueba(){
+  if(!esAppPrueba())return;
+  const principal=sesionPrincipalPrueba();
+  if(!principal)return;
+  localStorage.removeItem(LS_SES_PRINCIPAL_PRUEBA);
+  setSesion(principal);
+  entrarPorRol();
+  await sincronizar();
+}
+function irMiClave(){
+  show('miclave');
+  const b=document.getElementById('mcBack');
+  if(SESION&&SESION.clase==='tienda'){b.textContent='← Mi tienda';b.setAttribute('onclick',"show('encargado')");}
+  else{b.textContent='← Menú';b.setAttribute('onclick',"show('home')");}
+  document.getElementById('mc_msg').textContent='';
+}
+async function cambiarMiClave(){
+  const actual=document.getElementById('mc_actual').value;
+  const nueva=document.getElementById('mc_nueva').value;
+  const nueva2=document.getElementById('mc_nueva2').value;
+  const msg=document.getElementById('mc_msg');
+  msg.textContent='';
+  if(!actual||!nueva||!nueva2){msg.textContent='Llena los tres campos.';return;}
+  if(nueva.length<6){msg.textContent='La nueva debe tener al menos 6 caracteres.';return;}
+  if(nueva!==nueva2){msg.textContent='La nueva contraseña no coincide con la repetición.';return;}
+  try{
+    const res=await api({clave:CLAVE,accion:'cambiar_mi_clave',actual:actual,nueva:nueva});
+    if(res.ok){msg.textContent='Contraseña cambiada.';document.getElementById('mc_actual').value='';document.getElementById('mc_nueva').value='';document.getElementById('mc_nueva2').value='';}
+    else if(res.error==='actual'){msg.textContent='La contraseña actual no coincide.';}
+    else{msg.textContent='No se pudo cambiar.';}
+  }catch(e){msg.textContent='No se pudo conectar.';}
+}
+async function hacerLogin(){
+  const usuario=document.getElementById('loginUser').value.trim().toLowerCase();
+  const clave=document.getElementById('loginPass').value;
+  const err=document.getElementById('loginErr');
+  err.textContent='';
+  if(!usuario||!clave){err.textContent='Pon tu usuario y tu contraseña.';return;}
+  setSync('Verificando...');
+  try{
+    const res=await api({clave:CLAVE,accion:'login',usuario,pass:clave});
+    if(res.ok){localStorage.removeItem(LS_SES_PRINCIPAL_PRUEBA);setSesion({usuario:res.usuario,nombre:res.nombre,clase:res.clase,tienda:res.tienda,token:res.token});entrarPorRol();sincronizar();}
+    else{err.textContent='Usuario o contraseña incorrectos.';document.getElementById('loginPass').value='';}
+  }catch(e){err.textContent='No se pudo conectar. Revisa tu internet e inténtalo de nuevo.';}
+  setSync('Sincronizado');
+}
+function entrarPorRol(){
+  if(!SESION){show('login');return;}
+  if(SESION.clase==='adm'){renderMenuAdm();show('home');}
+  else if(SESION.clase==='supervisor'){renderMenuSup();show('home');}
+  else{show('encargado');renderEnc(SESION.tienda);}
+}
+function renderMenuAdm(){
+  if(SESION&&SESION.clase!=='adm')return;
+  const r=document.getElementById('homeResumen'); if(r)r.style.display='';
+  const t=totales();
+  document.getElementById('rPiezas').textContent=t.piezas;
+  document.getElementById('rValor').textContent=fmt(t.valor);
+  document.getElementById('rGanInv').textContent=fmt(t.ganInv);
+  document.getElementById('rFalta').textContent=t.faltan;
+  document.getElementById('rGanRes').textContent=fmt(t.ganRes);
+  const abiertas=INCIDENCIAS.filter(i=>i.estado==='abierta').length;
+  const solActivas=SOLICITUDES.filter(s=>s.estado==='activa').length;
+  document.getElementById('homeMenu').innerHTML=
+    `<button class="btn blue" onclick="show('catalogo')">📦 Catálogo</button>
+     <button class="btn blue" onclick="show('reparto')">📦 Reparto productos</button>
+     <button class="btn blue" onclick="show('pedirconteos')">📋 Pedir conteo y pedido</button>
+     <button class="btn blue" onclick="show('verpedidos')">📋 Ver pedidos${solActivas?' ('+solActivas+')':''}</button>
+     <button class="btn green" onclick="show('repartidor')">🚚 Repartidor</button>
+     <button class="btn yellow" onclick="show('incidencias')">⚠️ Incidencias${abiertas?' ('+abiertas+')':''}</button>
+     <button class="btn grey" onclick="show('usuarios')">👥 Usuarios</button>
+     ${esAppPrueba()?'<button class="btn yellow" onclick="cambiarAUsuarioFiestaPrueba()">🔄 Cambiar a usuario Fiesta (prueba)</button>':''}
+     <button class="btn grey" onclick="irMiClave()">🔑 Cambiar mi contraseña</button>
+     <div class="sub" style="text-align:center">Sesión: ${SESION.nombre} (oficina) • <a href="#" onclick="salir();return false" style="color:#8ab4f8">Salir</a></div>`;
+}
+function renderMenuSup(){
+  if(SESION&&SESION.clase!=='supervisor')return;
+  const r=document.getElementById('homeResumen'); if(r)r.style.display='none';
+  const mis=tiendasSup();
+  const botones=mis.map(t=>`<button class="btn blue" onclick="verTienda('${t.id}')">🏬 Entrar a ${t.nombre}</button>`).join('\n     ');
+  document.getElementById('homeMenu').innerHTML=
+    `<div class="sub" style="text-align:center">¿A qué tienda entras?</div>
+     ${botones}
+     <button class="btn blue" onclick="show('catalogo')">📦 Catálogo</button>
+     <button class="btn blue" onclick="show('jefe')">📦 Reparto productos</button>
+     <button class="btn grey" onclick="irMiClave()">🔑 Cambiar mi contraseña</button>
+     <div class="sub" style="text-align:center">Sesión: ${SESION.nombre} (supervisor) • <a href="#" onclick="salir();return false" style="color:#8ab4f8">Salir</a></div>`;
+}
+
+function fmt(n){return '$'+Number(n).toLocaleString('es-MX')}
+function gan(p){return p.venta-p.costo}
+function falta(a,i){return Math.max(0,i-a)}
+function sem(a,i){if(a>=i)return 'verde';if(a>=i/2)return 'amarillo';return 'rojo'}
+
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(LS_KEY)||'null');
+    if(s)TIENDAS.forEach(t=>{if(s[t.id]){t.actual=s[t.id].actual||t.actual;t.actualizado=s[t.id].actualizado||{};}});
+  }catch(e){}
+  TIENDAS.forEach(t=>{t.actualizado=t.actualizado||{};PRODUCTOS.forEach(p=>{if(!t.actualizado[p.id])t.actualizado[p.id]=SEMILLA_ACT;});});
+}
+function save(){
+  const s={};TIENDAS.forEach(t=>s[t.id]={actual:t.actual,actualizado:t.actualizado});
+  localStorage.setItem(LS_KEY,JSON.stringify(s));
+}
+function getEnvios(){try{return JSON.parse(localStorage.getItem(LS_ENV)||'{}')}catch(e){return{}}}
+function setEnvio(tid){const e=getEnvios();e[tid]=Date.now();localStorage.setItem(LS_ENV,JSON.stringify(e));}
+function fmtFechaHora(ts){
+  if(!ts||ts<=SEMILLA_ACT)return 'sin enviar aún';
+  const d=new Date(ts);
+  return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function setSync(txt){const el=document.getElementById('syncTxt');if(el)el.textContent='● '+txt;}
+async function api(body){
+  if(SESION&&SESION.token)body.token=SESION.token;
+  const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
+  return r.json();
+}
+async function bajar(){
+  try{
+    const res=await api({clave:CLAVE,accion:'bajar'});
+    if(res&&res.ok===false){if(res.error==='sesion'){setSesion(null);show('login');}return;}
+    (res.conteos||[]).forEach(c=>{
+      const t=TIENDAS.find(x=>x.id===c.tienda); if(!t)return;
+      const srvAct=+c.actualizado||0, locAct=t.actualizado[c.producto]||0;
+      if(c.actual===null||c.actual===undefined){
+        if(srvAct>locAct){t.actual[c.producto]=null; t.actualizado[c.producto]=srvAct;}
+      }else if(srvAct>=locAct){
+        t.actual[c.producto]=+c.actual||0; t.actualizado[c.producto]=srvAct;
+      }
+    });
+    RESURTIDOS=res.resurtidos||[];
+    INCIDENCIAS=res.incidencias||[];
+    PEDIDOS=res.pedidos||[];
+    SOLICITUDES=res.solicitudes||[];
+    BODEGA=res.bodega||{};
+    REPARTOS=res.repartos||[];
+    if(res.productos&&res.productos.length){
+      CATALOGO=res.productos;
+      const IDEAL_KEY={Buena:'ideal_buena',Regular:'ideal_regular',Baja:'ideal_baja'};
+      res.productos.forEach(cp=>{
+        let p=PRODUCTOS.find(x=>x.id===cp.slug);
+        if(p){p.nombre=cp.nombre;p.venta=+cp.venta||0;if(cp.costo!==undefined&&cp.costo!==null)p.costo=+cp.costo||0;p.compra20=cp.compra20!==undefined?+cp.compra20||0:Math.round((+p.costo||0)*1.2);p.descripcion=cp.descripcion||'';p.foto=cp.foto||'';p.codigo=cp.id;}
+        else{PRODUCTOS.push({id:cp.slug,nombre:cp.nombre,venta:+cp.venta||0,costo:+cp.costo||0,compra20:cp.compra20!==undefined?+cp.compra20||0:Math.round((+cp.costo||0)*1.2),descripcion:cp.descripcion||'',foto:cp.foto||'',codigo:cp.id});TIENDAS.forEach(t=>{if(t.actual[cp.slug]===undefined)t.actual[cp.slug]=0;if(!t.actualizado[cp.slug])t.actualizado[cp.slug]=SEMILLA_ACT;});}
+        TIENDAS.forEach(t=>{const k=IDEAL_KEY[t.tipo];if(cp[k]!==undefined&&cp[k]!==null&&cp[k]!=='')t.ideal[cp.slug]=+cp[k]||0;});
+      });
+      const slugs=new Set(res.productos.map(cp=>cp.slug));
+      for(let i=PRODUCTOS.length-1;i>=0;i--){if(!slugs.has(PRODUCTOS[i].id))PRODUCTOS.splice(i,1);}
+    }
+    save();
+  }catch(e){}
+}
+async function subir(){
+  const conteos=[];
+  TIENDAS.forEach(t=>{if(SESION&&SESION.clase==='tienda'&&SESION.tienda!==t.id)return;PRODUCTOS.forEach(p=>{const a=t.actual[p.id];if(a===null||a===undefined)return;conteos.push({tienda:t.id,producto:p.id,actual:+a||0,actualizado:t.actualizado[p.id]||SEMILLA_ACT});});});
+  try{const res=await api({clave:CLAVE,accion:'subir',conteos});return !!(res&&res.ok);}catch(e){return false;}
+}
+async function sincronizar(){
+  if(!SESION)return;
+  setSync('Sincronizando...');
+  await bajar(); await subir();
+  setSync('Sincronizado');
+  if(SESION&&(SESION.clase==='adm'||SESION.clase==='supervisor')&&!document.getElementById('home').classList.contains('hidden')){if(SESION.clase==='adm')renderMenuAdm();else renderMenuSup();} if(!document.getElementById('jefe').classList.contains('hidden'))renderJefe();
+  if(!document.getElementById('repartidor').classList.contains('hidden'))renderRepartidor();
+  if(!document.getElementById('catalogo').classList.contains('hidden'))renderCatalogo();
+  if(!document.getElementById('usuarios').classList.contains('hidden'))cargarUsuarios();
+  if(!document.getElementById('incidencias').classList.contains('hidden'))renderIncidencias();
+  if(!document.getElementById('pedirconteos').classList.contains('hidden'))renderPedidos();
+  if(!document.getElementById('verpedidos').classList.contains('hidden'))renderVerPedidos();
+  if(!document.getElementById('reparto').classList.contains('hidden'))renderReparto();
+  if(!AVISO_ABIERTO_TIENDA&&!document.getElementById('encargado').classList.contains('hidden')){const t=document.getElementById('encView').dataset.tienda;if(t)renderEnc(t);}
+}
+function totales(){
+  let piezas=0,valor=0,ganInv=0,faltan=0,ganRes=0;
+  TIENDAS.forEach(t=>PRODUCTOS.forEach(p=>{
+    const a=+t.actual[p.id]||0, i=t.ideal[p.id], f=falta(a,i);
+    piezas+=a; valor+=a*p.venta; ganInv+=a*gan(p);
+    faltan+=f; ganRes+=f*gan(p);
+  }));
+  return {piezas,valor,ganInv,faltan,ganRes};
+}
+function tiendaStats(t){
+  let faltan=0,ganInv=0,ganRes=0,peor='verde';
+  PRODUCTOS.forEach(p=>{
+    const a=+t.actual[p.id]||0, i=t.ideal[p.id], f=falta(a,i), s=sem(a,i);
+    faltan+=f; ganInv+=a*gan(p); ganRes+=f*gan(p);
+    if(s==='rojo')peor='rojo'; else if(s==='amarillo'&&peor!=='rojo')peor='amarillo';
+  });
+  return {faltan,ganInv,ganRes,peor};
+}
+
+function show(v){
+  if(!SESION){v='login';}
+  else if(v==='home'&&SESION.clase==='tienda'){v='encargado';}
+  ['login','home','jefe','encargado','repartidor','catalogo','usuarios','incidencias','miclave','pedirconteos','verpedidos','reparto'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById(v).classList.remove('hidden');
+  if(v==='home'){if(SESION.clase==='supervisor')renderMenuSup();else renderMenuAdm();}
+  if(v==='jefe')renderJefe();
+  if(v==='reparto')renderReparto();
+  if(v==='repartidor')renderRepartidor();
+  if(v==='catalogo')renderCatalogo();
+  if(v==='usuarios')cargarUsuarios();
+  if(v==='incidencias')renderIncidencias();
+  if(v==='pedirconteos')renderPedidos();
+  if(v==='verpedidos')renderVerPedidos();
+  if(v==='encargado'&&SESION)renderEnc(SESION.clase==='supervisor'?SUP_TIENDA:SESION.tienda);
+}
+function renderEnc(id){
+  if(SESION&&SESION.clase==='tienda'&&SESION.tienda!==id)return;
+  if(SESION&&SESION.clase==='supervisor'){const list=(SESION.tienda||'').split(',').map(s=>s.trim()).filter(Boolean);if(!list.includes(id))return;}
+  const ciego=SESION&&SESION.clase!=='adm';
+  const back=document.getElementById('encBack');
+  if(SESION&&SESION.clase==='supervisor'){back.textContent='← Menú';back.setAttribute('onclick',"show('home')");}
+  else{back.textContent='← Salir';back.setAttribute('onclick','salir()');}
+  const t=TIENDAS.find(x=>x.id===id);
+  if(!t)return;
+  document.getElementById('encView').dataset.tienda=id;
+  if(AVISO_ABIERTO_TIENDA===id){
+    back.textContent='← Cancelar aviso';
+    back.setAttribute('onclick',"cerrarAviso('"+id+"')");
+    document.getElementById('encView').innerHTML=`<div class="card"><div class="storeTitle">📣 Aviso de producto</div>
+    <div class="sub">Marca los productos que se te van a acabar, pon cuánto tienes y cuánto sugieres que te manden.</div>
+    <input id="av_buscar" class="field" placeholder="Buscar producto..." oninput="filtrarAviso()">
+    <div id="avisoRows"></div>
+    <button class="btn blue" onclick="enviarAviso('${t.id}')">📣 Enviar aviso</button>
+    <button class="btn grey" onclick="cerrarAviso('${t.id}')">Cancelar</button>
+    <div id="aviso_msg" class="sub" style="text-align:center"></div></div>`;
+    llenarAvisoRows(id);
+    return;
+  }
+  const st=tiendaStats(t);
+  const envio=getEnvios()[id];
+  let h=`<div class="card"><div class="storeTitle">${t.nombre} <span class="sub">(${t.tipo})</span></div>
+  <div class="sub">Encargado: ${t.encargado}</div>
+  ${ciego?'':`<div class="tot"><span>Piezas que te faltan</span><b>${st.faltan}</b></div>`}
+  <div class="sub">Último conteo enviado: <b>${fmtFechaHora(envio)}</b></div></div>`;
+  if(esAppPrueba()&&SESION&&SESION.clase==='tienda'&&SESION.tienda==='fiesta'&&sesionPrincipalPrueba()){
+    h+=`<button class="btn yellow" onclick="cambiarAUsuarioPrincipalPrueba()">🔄 Cambiar a usuario principal (prueba)</button>`;
+  }
+  const pedidosAbiertos=PEDIDOS.filter(p=>p.estado==='abierto'&&(p.tiendas||'').split(',').includes(t.id));
+  let numPend=0;
+  if(pedidosAbiertos.length){
+    const nombres=pedidosAbiertos.map(p=>(p.productos||'').split(',').map(s=>{const pr=PRODUCTOS.find(x=>x.id===s);return pr?pr.nombre:s;}).join(', ')).join(' • ');
+    const ultimoEnvio=getEnvios()[t.id]||0;
+    const prodPend=new Set();
+    pedidosAbiertos.forEach(p=>{if((+p.actualizado||0)>ultimoEnvio)(p.productos||'').split(',').filter(Boolean).forEach(s=>prodPend.add(s));});
+    numPend=prodPend.size;
+    if(numPend>0){
+      h+=`<div class="card" style="border:2px solid #f9ab00"><div class="storeTitle">📋 Te pidieron contar y pedir (${numPend})</div><div>${nombres}</div><div class="sub">${numPend} producto${numPend>1?'s':''} pendiente${numPend>1?'s':''}. Cuenta en físico cuánto tienes y envía cuánto crees que necesitas. Si es pedido especial o hay algo del negocio que oficina deba saber, escríbelo en la observación. En “Pido” pon 0 si no necesitas.</div></div>`;
+    }else{
+      h+=`<div class="card"><div class="storeTitle">📋 Conteo enviado ✅</div><div>${nombres}</div><div class="sub">Ya mandaste el conteo de estos productos. Oficina lo revisa.</div></div>`;
+    }
+  }
+  const repAb=repartoAbierto(t.id);
+  const enRep=repAb?new Set(repItems(repAb).map(it=>it.producto)):new Set();
+  h+=`<input id="enc_buscar" class="field" placeholder="Buscar producto para contar..." oninput="filtrarEnc()">`;
+  PRODUCTOS.forEach(p=>{
+    const av=t.actual[p.id];
+    const a=(av===null||av===undefined)?null:(+av||0), i=t.ideal[p.id], f=a===null?null:falta(a,i), s=a===null?'':sem(a,i);
+    const precioTxt=(SESION&&SESION.clase==='supervisor')?`Compra +20% ${fmt(p.compra20||0)} • Venta ${fmt(p.venta)}`:`Venta ${fmt(p.venta)}`;
+    const enPedido=pedidosAbiertos.some(pp=>(pp.productos||'').split(',').includes(p.id));
+    const claveConteo=t.id+'|'+p.id;
+    const valorConteo=(ciego&&!CONTEOS_CAPTURADOS.has(claveConteo))?'':(a===null?'':a);
+    const valorPedido=PEDIDO_CANTIDADES[claveConteo]===undefined?'':PEDIDO_CANTIDADES[claveConteo];
+    const valorObs=PEDIDO_OBSERVACIONES[claveConteo]||'';
+    h+=`<div class="card" id="enc_card_${p.id}" data-nombre="${(p.nombre+' '+p.id).toLowerCase()}" data-pedido="${enPedido?1:0}" data-reparto="${enRep.has(p.id)?1:0}"><div class="row"><span>${ciego?'':`<span class="dot ${s}"></span> `}<span class="prod">${p.nombre}${enPedido?' 📋':''}</span><br><span class="sub">${precioTxt}${ciego?'':` • Ideal ${i} • Falta <b>${f}</b>`}</span></span>
+    <span class="sub">Tengo <input class="num" type="number" min="0" inputmode="numeric" id="c_${t.id}_${p.id}" value="${valorConteo}" onchange="cambiarConteo('${t.id}','${p.id}',this.value)"></span></div>${enPedido?`<div class="row"><span class="sub">¿Cuánto crees que necesitas? 0 = no enviar</span><span class="sub">Pido <input class="num" type="number" min="0" inputmode="numeric" id="ped_${t.id}_${p.id}" value="${valorPedido}" oninput="guardarCantidadPedida('${t.id}','${p.id}',this.value)"></span></div><div class="sub">Pedido especial u observación (opcional)</div><input class="field" id="pedobs_${t.id}_${p.id}" placeholder="Ej. un cliente lo pidió, se vende más..." value="${escAttr(valorObs)}" oninput="guardarObservacionPedida('${t.id}','${p.id}',this.value)">`:''}</div>`;
+  });
+  h+=`<div class="sub" id="enc_hint" style="text-align:center">Solo se muestran los productos que te pidieron contar o que van en un reparto. Busca arriba cualquier otro producto.</div>`;
+  h+=`<button class="btn yellow" onclick="mostrarAviso('${t.id}')">📣 Mandar aviso de producto</button>`;
+  const solicitados=SOLICITUDES.filter(s=>s.tienda===t.id&&s.estado==='activa').slice().reverse();
+  if(solicitados.length){
+    h+=`<div id="solicitadoLista"><h3>📋 Lo que solicitaste</h3>`+solicitados.map(s=>{
+      const items=solItems(s).map(it=>{const pr=PRODUCTOS.find(x=>x.id===it.producto);return `<div class="row"><span>${pr?pr.nombre:it.producto}${it.nota?`<br><span class="sub">Obs: ${it.nota}</span>`:''}</span><span class="sub">Tengo <b>${it.tengo}</b> • Pido <b>${it.sugerido}</b></span></div>`;}).join('');
+      return `<div class="card">${items}<div class="sub">${s.fecha||''} • ⏳ Esperando resurtido</div></div>`;
+    }).join('')+`</div>`;
+  }
+  h+=`<button class="btn blue" onclick="mandarConteo('${t.id}')">📤 ${numPend>0?'Mandar conteo y pedido ('+numPend+')':'Mandar Conteo'}</button>
+  <button class="btn grey" onclick="show('catalogo')">📦 Catálogo</button>
+  <div class="sub" style="text-align:center">Se manda dentro de la app. Ulises lo ve en su pantalla sin WhatsApp.</div>`;
+  const rep=repartoAbierto(t.id);
+  if(rep&&rep.estado==='enviado'){
+    const items=repItems(rep);
+    const lista=items.map(it=>{
+      const p=PRODUCTOS.find(x=>x.id===it.producto);
+      return `<div class="row"><span>${p?p.nombre:it.producto}</span><span><b>${it.cantidad} piezas</b></span></div>`;
+    }).join('');
+    const corr=items.map(it=>{
+      const p=PRODUCTOS.find(x=>x.id===it.producto);
+      return `<div class="row"><span>${p?p.nombre:it.producto}<br><span class="sub">En la lista: <b>${it.cantidad}</b> • ¿Cuánto llegó?</span></span><input class="num" type="number" min="0" inputmode="numeric" id="rep_rec_${rep.id}_${it.producto}" value="${it.cantidad}"></div>`;
+    }).join('');
+    const puede=(SESION&&SESION.clase==='tienda'&&SESION.tienda===t.id);
+    h+=`<div class="card" style="border:2px solid #f9ab00"><div class="storeTitle">📦 Lista de reparto por recibir</div>
+    <div class="sub">Te lo mandó oficina el ${rep.fecha}. Revisa que llegó completo.</div>${lista}
+    ${puede?`<button class="btn green" onclick="responderRepartoOK('${rep.id}','${t.id}')">✅ OK, llegó así</button>
+    <button class="btn yellow" onclick="mostrarCorreccionReparto('${rep.id}')">✏️ Corregir cantidades</button>
+    <div id="rep_corr_${rep.id}" class="hidden">${corr}<button class="btn blue" onclick="enviarCorreccionReparto('${rep.id}','${t.id}')">📣 Enviar corrección a oficina</button></div>`:''}</div>`;
+  }
+  if(rep&&(rep.estado==='observado'||rep.estado==='revision_ofc')){
+    h+=`<div class="card"><div class="storeTitle">📦 Reparto en revisión</div><div class="sub">Esperando verificación de oficina.</div></div>`;
+  }
+  h+=`<button class="btn grey" onclick="irMiClave()">🔑 Cambiar mi contraseña</button>`;
+  document.getElementById('encView').innerHTML=h;
+  filtrarEnc();
+}
+async function entregarResurtido(rid,tid){
+  const t=TIENDAS.find(x=>x.id===tid);
+  const items=RESURTIDOS.filter(r=>r.id===rid);
+  const recibido=items.map(r=>{
+    const el=document.getElementById('rec_'+rid+'_'+r.producto);
+    const cant=el?Math.max(0,parseInt(el.value)||0):0;
+    return {producto:r.producto,cantidad:cant,lista:r.cantidad};
+  });
+  const dif=recibido.filter(r=>r.cantidad!==r.lista);
+  setSync('Cargando en sistema...');
+  try{await api({clave:CLAVE,accion:'entregar_resurtido',id:rid,recibido});}catch(e){}
+  recibido.forEach(r=>{
+    t.actual[r.producto]=(+t.actual[r.producto]||0)+r.cantidad;
+    t.actualizado[r.producto]=Date.now();
+  });
+  save();
+  await subir();
+  await bajar();
+  setSync('Sincronizado');
+  renderEnc(tid);
+  if(dif.length){
+    for(const r of dif){
+      try{await api({clave:CLAVE,accion:'reportar_incidencia',incidencia:{id:String(Date.now())+r.producto,fecha:fechaHoy(),tienda:tid,resurtido_id:rid,producto:r.producto,tipo:r.cantidad<r.lista?'Falta':'Sobra',nota:'Al recibir en tienda: lista '+r.lista+', llegó '+r.cantidad}});}catch(e){}
+    }
+    await bajar();
+    alert('Cargado en sistema con diferencias: '+dif.map(r=>{const p=PRODUCTOS.find(x=>x.id===r.producto);return (p?p.nombre:r.producto)+' (lista '+r.lista+', llegó '+r.cantidad+')';}).join(', ')+'. Las diferencias se reportaron a oficina.');
+  }else{
+    alert('Entrega verificada y cargada en el sistema.');
+  }
+}
+function cambiarConteo(tid,pid,v){
+  const t=TIENDAS.find(x=>x.id===tid);
+  const clave=tid+'|'+pid;
+  if(String(v).trim()===''){
+    CONTEOS_CAPTURADOS.delete(clave);
+  }else{
+    t.actual[pid]=Math.max(0,parseInt(v)||0);
+    t.actualizado[pid]=Date.now();
+    CONTEOS_CAPTURADOS.add(clave);
+  }
+  save(); renderEnc(tid);
+}
+function guardarCantidadPedida(tid,pid,v){
+  PEDIDO_CANTIDADES[tid+'|'+pid]=v;
+}
+function guardarObservacionPedida(tid,pid,v){
+  PEDIDO_OBSERVACIONES[tid+'|'+pid]=v;
+}
+function fechaHoy(){
+  const d=new Date();
+  return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();
+}
+async function mandarConteo(tid){
+  const t=TIENDAS.find(x=>x.id===tid);
+  const ultimoEnvio=getEnvios()[tid]||0;
+  const productosPendientes=new Set();
+  PEDIDOS.filter(p=>p.estado==='abierto'&&(p.tiendas||'').split(',').includes(tid)&&(+p.actualizado||0)>ultimoEnvio)
+    .forEach(p=>(p.productos||'').split(',').filter(Boolean).forEach(pid=>productosPendientes.add(pid)));
+  const pendientes=[...productosPendientes];
+  if(pendientes.length){
+    for(const pid of pendientes){
+      const clave=tid+'|'+pid;
+      const pido=PEDIDO_CANTIDADES[clave];
+      if(!CONTEOS_CAPTURADOS.has(clave)||pido===undefined||String(pido).trim()===''){
+        const pr=PRODUCTOS.find(x=>x.id===pid);
+        alert('Pon cuánto tienes y cuánto pides de '+(pr?pr.nombre:pid)+'. En “Pido” pon 0 si no necesitas.');
+        return;
+      }
+    }
+  }
+  save();
+  setSync('Enviando conteo...');
+  const conteoOk=await subir();
+  if(!conteoOk){
+    setSync('Sincronizado');
+    alert('No se pudo enviar el conteo. Revisa tu conexión e inténtalo otra vez.');
+    return;
+  }
+  if(pendientes.length){
+    const items=pendientes.map(pid=>({
+      producto:pid,
+      tengo:Math.max(0,parseInt(t.actual[pid])||0),
+      sugerido:Math.max(0,parseInt(PEDIDO_CANTIDADES[tid+'|'+pid])||0),
+      nota:String(PEDIDO_OBSERVACIONES[tid+'|'+pid]||'').trim().slice(0,300)
+    }));
+    let res=null;
+    try{res=await api({clave:CLAVE,accion:'crear_solicitud',tienda:tid,items:items});}catch(e){res=null;}
+    if(!res||!res.ok){
+      setSync('Sincronizado');
+      alert('El conteo sí se envió, pero no se pudo enviar cuánto pides. Inténtalo otra vez.');
+      return;
+    }
+    SOLICITUDES.push({id:'local-'+Date.now(),fecha:fechaHoy(),tienda:tid,items:JSON.stringify(items),estado:'activa',actualizado:Date.now()});
+    pendientes.forEach(pid=>{delete PEDIDO_CANTIDADES[tid+'|'+pid];delete PEDIDO_OBSERVACIONES[tid+'|'+pid];});
+  }
+  setEnvio(tid);
+  setSync('Sincronizado');
+  renderEnc(tid);
+  alert(pendientes.length?'Conteo y pedido enviados. Ulises ya lo ve en su pantalla.':'Conteo enviado. Ulises ya lo ve en su pantalla.');
+}
+function repartoAbierto(tid){return REPARTOS.find(r=>r.tienda===tid&&['enviado','observado','revision_ofc'].indexOf(r.estado)>=0);}
+function enviadoEn(tid,pid){const reps=REPARTOS.filter(r=>r.tienda===tid&&r.estado==='aceptado').slice().sort((a,b)=>(+b.actualizado||0)-(+a.actualizado||0));for(const r of reps){let s=0,found=false;repItems(r).forEach(it=>{if(it.producto===pid){s+=+it.cantidad||0;found=true;}});if(found)return s;}return 0;}
+function repItems(r){try{return JSON.parse(r.items||'[]');}catch(e){return[];}}
+function sugeridoDe(tid,pid){let s=0;SOLICITUDES.forEach(x=>{if(x.tienda===tid&&x.estado==='activa')solItems(x).forEach(it=>{if(it.producto===pid)s+=+it.sugerido||0;});});return s;}
+function solicitudDetalleDe(tid,pid){
+  let encontrado=false,total=0;
+  const notas=[];
+  SOLICITUDES.forEach(x=>{
+    if(x.tienda!==tid||x.estado!=='activa')return;
+    solItems(x).forEach(it=>{
+      if(it.producto===pid){
+        encontrado=true;
+        total+=+it.sugerido||0;
+        if(it.nota)notas.push(String(it.nota));
+      }
+    });
+  });
+  return encontrado?{total:total,notas:notas}:null;
+}
+function solicitudDe(tid,pid){
+  const detalle=solicitudDetalleDe(tid,pid);
+  return detalle?detalle.total:null;
+}
+function pedidoDe(pid){let s=0;SOLICITUDES.forEach(x=>{if(x.estado==='activa')solItems(x).forEach(it=>{if(it.producto===pid)s+=+it.sugerido||0;});});return s;}
+function asignadoEnOtros(tid,pid){let s=0;REPARTOS.forEach(r=>{if(r.tienda!==tid&&['enviado','observado','revision_ofc'].indexOf(r.estado)>=0)repItems(r).forEach(it=>{if(it.producto===pid)s+=+it.cantidad||0;});});return s;}
+function disponiblePara(tid,pid){const rep=repartoAbierto(tid);let propio=0;if(rep)repItems(rep).forEach(it=>{if(it.producto===pid)propio+=+it.cantidad||0;});return Math.max(0,(BODEGA[pid]||0)-asignadoEnOtros(tid,pid)+propio);}
+function filtrarEnc(){
+  const q=(document.getElementById('enc_buscar').value||'').trim().toLowerCase();
+  document.querySelectorAll('[id^="enc_card_"]').forEach(c=>{
+    c.style.display=(c.dataset.pedido==='1'||c.dataset.reparto==='1'||(q&&c.dataset.nombre.includes(q)))?'':'none';
+  });
+}
+function resurtidoDe(tid){try{return JSON.parse(localStorage.getItem('inv_sep_v3')||'{}')}catch(e){return{}}}
+function toggleSep(rid,pid){
+  const s=getSep(); s[rid]=s[rid]||{}; s[rid][pid]=!s[rid][pid];
+  localStorage.setItem('inv_sep_v3',JSON.stringify(s));
+  renderRepartidor();
+}
+function renderRepartidor(){
+  if(!SESION||SESION.clase!=='adm')return;
+  const sep=getSep();
+  const ids=REPARTOS.filter(r=>['enviado','observado','revision_ofc'].indexOf(r.estado)>=0).map(r=>r.id);
+  if(!ids.length){
+    document.getElementById('repView').innerHTML='<div class="card">No hay listas por entregar.</div>';
+    return;
+  }
+  document.getElementById('repView').innerHTML=ids.map(rid=>{
+    const rep=REPARTOS.find(r=>r.id===rid);
+    const items=repItems(rep).map(it=>({producto:it.producto,cantidad:it.cantidad,tienda:rep.tienda,fecha:rep.fecha}));
+    const t=TIENDAS.find(x=>x.id===items[0].tienda);
+    const lista=items.map(r=>{
+      const p=PRODUCTOS.find(x=>x.id===r.producto);
+      const marcado=sep[rid]&&sep[rid][r.producto];
+      return `<div class="row"><span style="${marcado?'text-decoration:line-through;color:#aaa':''}">${marcado?'✓ ':''}${p?p.nombre:r.producto}</span><span><b>${r.cantidad} piezas</b> <button onclick="toggleSep('${rid}','${r.producto}')" style="font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:${marcado?'#188038':'#111'};color:#fff">${marcado?'Separado':'Separar'}</button></span></div>`;
+    }).join('');
+    const opts=items.map(r=>{
+      const p=PRODUCTOS.find(x=>x.id===r.producto);
+      return `<option value="${r.producto}">${p?p.nombre:r.producto}</option>`;
+    }).join('');
+    return `<div class="card"><div class="storeTitle">${t?t.nombre:items[0].tienda} <span class="sub">• ${items[0].fecha}</span></div>${lista}
+    <div class="sub" style="margin-top:10px">¿Algo mal con esta lista? Repórtalo a oficina antes de salir de ruta.</div>
+    <div class="row"><span class="sub">Producto</span><select id="inc_prod_${rid}" style="font-size:16px;padding:8px;border-radius:10px;background:#111;color:#fff;border:1px solid #555">${opts}</select></div>
+    <div class="row"><span class="sub">Qué pasó</span><select id="inc_tipo_${rid}" style="font-size:16px;padding:8px;border-radius:10px;background:#111;color:#fff;border:1px solid #555"><option>Falta</option><option>Sobra</option><option>Dañado</option><option>Otro</option></select></div>
+    <input id="inc_nota_${rid}" placeholder="Detalle (opcional)" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid #555;background:#111;color:#fff;margin:6px 0">
+    <button class="btn yellow" onclick="reportarIncidencia('${rid}','${items[0].tienda}')">⚠️ Reportar incidencia a oficina</button></div>`;
+  }).join('');
+}
+async function reportarIncidencia(rid,tid){
+  const prod=document.getElementById('inc_prod_'+rid).value;
+  const tipo=document.getElementById('inc_tipo_'+rid).value;
+  const nota=document.getElementById('inc_nota_'+rid).value;
+  setSync('Reportando incidencia...');
+  try{await api({clave:CLAVE,accion:'reportar_incidencia',incidencia:{id:String(Date.now()),fecha:fechaHoy(),tienda:tid,resurtido_id:rid,producto:prod,tipo,nota}});}catch(e){}
+  await bajar();
+  setSync('Sincronizado');
+  renderRepartidor();
+  alert('Incidencia reportada a oficina.');
+}
+function renderJefe(){
+  if(!SESION||(SESION.clase!=='adm'&&SESION.clase!=='supervisor'))return;
+  const esSup=SESION.clase==='supervisor';
+  const listaJefe=esSup?tiendasSup():TIENDAS;
+  document.getElementById('jefeView').innerHTML=listaJefe.map(ti=>{
+    const st=tiendaStats(ti);
+    const badge=st.peor==='verde'?'b-verde':st.peor==='amarillo'?'b-amarillo':'b-rojo';
+    const etiqueta=st.peor==='verde'?'AL DÍA':st.peor==='amarillo'?'FALTA POCO':'URGENTE';
+    let rows='';
+    if(!esSup){rows=PRODUCTOS.filter(p=>TIENDAS_TODO.has(ti.id)||falta(+ti.actual[p.id]||0,ti.ideal[p.id])>0||sugeridoDe(ti.id,p.id)>0).map(p=>{
+      const a=+ti.actual[p.id]||0, i=ti.ideal[p.id], f=falta(a,i), s=sem(a,i);
+      const env=enviadoEn(ti.id,p.id);
+      let vendTxt='';
+      if(env>0){const v=env-a; vendTxt=v>0?` • Vendió <b>${v}</b> de ${env}`:(v<0?` • Sobra <b>${-v}</b> (env. ${env})`:` • Vendió 0 de ${env}`);}
+      const sub=`Tienes ${a} • Ideal ${i} • Falta <b>${f}</b> • Gana ${fmt(gan(p))} c/u${vendTxt}`;
+      return `<div class="row"><span><span class="dot ${s}"></span> <span class="prod">${p.nombre}</span><br><span class="sub">${sub}</span></span></div>`;
+    }).join('');}
+    const ur=repartoAbierto(ti.id);
+    const urTxt=ur?`Reparto ${ur.fecha}: <b>${ur.estado==='enviado'?'enviado, esperando a la tienda':ur.estado==='observado'?'observado por la tienda, esperando verificación':'en revisión de oficina'}</b>`:'Sin reparto abierto';
+    const pie=esSup?`<button class="btn blue" onclick="verTienda('${ti.id}')">📋 Ver tienda</button>`:`<div class="tot"><span>Faltan en esta tienda</span><b>${st.faltan} piezas</b></div>
+    <div class="tot"><span>Ganancia del resurtido</span><b>${fmt(st.ganRes)}</b></div>
+    <button class="btn green" onclick="show('reparto')">📦 Repartir productos</button> <button class="btn grey" onclick="toggleTiendaTodo('${ti.id}')">${TIENDAS_TODO.has(ti.id)?'Ver solo faltantes':'Ver todos'}</button>`;
+    return `<div class="card"><div class="row"><span class="storeTitle">${ti.nombre} <span class="sub">(${ti.tipo} • ${ti.encargado})</span></span>${esSup?'':`<span class="badge ${badge}">${etiqueta}</span>`}</div>
+    <div class="sub">Último conteo: <b>${fmtFechaHora(Math.max(...PRODUCTOS.map(p=>ti.actualizado[p.id]||0)))}</b> • ${urTxt}</div>
+    ${rows}
+    ${pie}</div>`;
+  }).join('');
+}
+function verTienda(tid){SUP_TIENDA=tid;show('encargado');}
+async function cargarUsuarios(){
+  try{
+    const res=await api({clave:CLAVE,accion:'listar_usuarios'});
+    if(!res.ok)return;
+    USUARIOS=res.usuarios||[];
+    const el=document.getElementById('usuariosView');
+    if(!el)return;
+    el.innerHTML=USUARIOS.map(u=>{
+      const ti=TIENDAS.find(x=>x.id===u.tienda);
+      const donde=u.clase==='adm'?'Oficina (adm)':(ti?ti.nombre:u.tienda);
+      return `<div class="row"><span>${u.nombre} <span class="sub">(${u.usuario} • ${donde})</span><br><span class="sub">${u.activo==='SI'?'✅ Activo':'⛔ Inactivo'}</span></span><span><button onclick="toggleActivo('${u.usuario}','${u.activo}')" style="font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#111;color:#fff">${u.activo==='SI'?'Desactivar':'Activar'}</button> <button onclick="resetClave('${u.usuario}')" style="font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#111;color:#fff">Nueva contraseña</button></span></div>`;
+    }).join('')||'<div class="sub">Sin usuarios.</div>';
+  }catch(e){}
+}
+function cambioClase(){
+  const c=document.getElementById('nu_clase').value;
+  document.getElementById('nu_tienda_row').style.display=c==='tienda'?'flex':'none';
+  document.getElementById('nu_sup_row').style.display=c==='supervisor'?'block':'none';
+}
+function tiendasSup(){
+  if(!SESION||SESION.clase!=='supervisor')return TIENDAS;
+  const list=(SESION.tienda||'').split(',').map(s=>s.trim()).filter(Boolean);
+  return TIENDAS.filter(t=>list.includes(t.id));
+}
+async function crearUsuario(){
+  const nombre=document.getElementById('nu_nombre').value.trim();
+  const usuario=document.getElementById('nu_usuario').value.trim().toLowerCase();
+  const clase=document.getElementById('nu_clase').value;
+  let tienda='';
+  if(clase==='tienda')tienda=document.getElementById('nu_tienda').value;
+  else if(clase==='supervisor')tienda=[...document.querySelectorAll('.nu_sup:checked')].map(c=>c.value).join(',');
+  const out=document.getElementById('nu_clave');
+  out.textContent='';
+  if(!nombre||!usuario){out.textContent='Pon nombre y usuario.';return;}
+  if(clase==='supervisor'&&!tienda){out.textContent='Marca al menos una tienda para el supervisor.';return;}
+  setSync('Creando usuario...');
+  try{
+    const res=await api({clave:CLAVE,accion:'crear_usuario',nombre,usuario,clase,tienda});
+    if(res.ok){out.innerHTML='Contraseña de <b>'+nombre+' ('+res.usuario+')</b>: <b>'+res.clave+'</b> — anótala, solo se muestra una vez.';document.getElementById('nu_nombre').value='';document.getElementById('nu_usuario').value='';cargarUsuarios();}
+    else if(res.error==='existe'){out.textContent='Ese usuario ya existe.';}
+    else{out.textContent='No se pudo crear. Revisa los datos.';}
+  }catch(e){out.textContent='No se pudo conectar.';}
+  setSync('Sincronizado');
+}
+async function toggleActivo(usuario,actual){
+  const nuevo=actual==='SI'?'NO':'SI';
+  if(!confirm('¿'+(nuevo==='SI'?'Activar':'Desactivar')+' a '+usuario+'?'))return;
+  await api({clave:CLAVE,accion:'cambiar_activo',usuario,activo:nuevo});
+  cargarUsuarios();
+}
+async function resetClave(usuario){
+  if(!confirm('¿Generar nueva contraseña para '+usuario+'? La anterior deja de funcionar.'))return;
+  const res=await api({clave:CLAVE,accion:'reset_clave',usuario});
+  if(res.ok){document.getElementById('nu_clave').innerHTML='Nueva contraseña de <b>'+usuario+'</b>: <b>'+res.clave+'</b> — anótala, solo se muestra una vez.';}
+  cargarUsuarios();
+}
+function renderCatalogo(){
+  const back=document.getElementById('catBack');
+  if(SESION&&SESION.clase==='tienda'){back.textContent='← Mi tienda';back.setAttribute('onclick',"show('encargado')");}
+  else{back.textContent='← Menú';back.setAttribute('onclick',"show('home')");}
+  const q=(document.getElementById('catBuscar').value||'').trim().toLowerCase();
+  const lista=q?CATALOGO.filter(cp=>String(cp.id).toLowerCase().includes(q)||cp.nombre.toLowerCase().includes(q)):[];
+  const esAdm=SESION&&SESION.clase==='adm';
+  document.getElementById('catNuevoBtn').style.display=esAdm?'block':'none';
+  document.getElementById('catView').innerHTML=lista.length?lista.map(cp=>{
+    const foto=cp.foto?`<img src="${cp.foto}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none" onerror="this.style.display='none'">`:'';
+    const esSup=SESION&&SESION.clase==='supervisor';
+    const extra=esAdm?`<br><span class="sub">Precio de compra ${fmt(cp.costo||0)} • ${cp.activo==='SI'?'✅ Activo':'⛔ Inactivo'}</span>`:(esSup?`<br><span class="sub">Compra +20% ${fmt(cp.compra20||0)}</span>`:'');
+    const btns=esAdm?`<span><button onclick="editarProducto('${cp.slug}')" style="font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#111;color:#fff">Editar</button> <button onclick="toggleProducto('${cp.slug}','${cp.activo}')" style="font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#111;color:#fff">${cp.activo==='SI'?'Dar de baja':'Reactivar'}</button></span>`:'';
+    return `<div class="card"><div class="row"><span style="display:flex;gap:10px;align-items:center">${foto}<span><span class="prod">${cp.nombre}</span><br><span class="sub">ID ${cp.id} • Venta <b>${fmt(cp.venta)}</b>${extra}<br>${cp.descripcion||''}</span></span></span>${btns}</div></div>`;
+  }).join(''):(!q?'<div class="card">Escribe el id o el nombre del producto para buscarlo.</div>':'<div class="card">Sin productos para esa búsqueda.</div>');
+  document.getElementById('catForm').innerHTML=esAdm?`<div class="card"><div class="storeTitle" id="catFormTitle">Nuevo producto</div>
+  <input id="cp_id" class="field" placeholder="ID del producto (ej. 14260)" inputmode="numeric">
+  <input id="cp_nombre" class="field" placeholder="Nombre">
+  <input id="cp_venta" class="field" type="number" min="0" placeholder="Precio de venta">
+  <input id="cp_costo" class="field" type="number" min="0" step="0.01" placeholder="Precio de compra">
+  <input id="cp_desc" class="field" placeholder="Descripción">
+  <button type="button" class="btn blue" onclick="document.getElementById('cp_foto_file').click()">📷 Subir foto</button>
+  <input type="file" id="cp_foto_file" accept="image/*" hidden onchange="fotoElegida(event)">
+  <input id="cp_foto" class="field" placeholder="Link de la foto (opcional)" style="display:none">
+  <div id="cp_foto_prev" style="margin-top:6px"></div>
+  <div class="row"><span class="sub">Ideal Buena</span><input id="cp_ib" class="num" type="number" min="0" value="0"></div>
+  <div class="row"><span class="sub">Ideal Regular</span><input id="cp_ir" class="num" type="number" min="0" value="0"></div>
+  <div class="row"><span class="sub">Ideal Baja</span><input id="cp_ija" class="num" type="number" min="0" value="0"></div>
+  <button class="btn green" id="cp_btn" onclick="guardarProducto()">➕ Dar de alta producto</button>
+  <div id="cp_msg" class="sub" style="text-align:center"></div></div>`:'';
+}
+function editarProducto(slug){
+  const cp=CATALOGO.find(x=>x.slug===slug); if(!cp)return;
+  EDITANDO=slug;
+  document.getElementById('cp_id').value=cp.id;
+  document.getElementById('cp_id').disabled=true;
+  document.getElementById('cp_nombre').value=cp.nombre;
+  document.getElementById('cp_venta').value=cp.venta;
+  document.getElementById('cp_costo').value=cp.costo||0;
+  document.getElementById('cp_desc').value=cp.descripcion||'';
+  document.getElementById('cp_foto').value=cp.foto||'';
+  window.__fotoData=null;
+  document.getElementById('cp_foto_prev').innerHTML=cp.foto?`<img src="${cp.foto}" style="width:80px;height:80px;object-fit:cover;border-radius:10px">`:'';
+  document.getElementById('cp_ib').value=cp.ideal_buena||0;
+  document.getElementById('cp_ir').value=cp.ideal_regular||0;
+  document.getElementById('cp_ija').value=cp.ideal_baja||0;
+  document.getElementById('catFormTitle').textContent='Editar producto';
+  document.getElementById('cp_btn').textContent='💾 Guardar cambios';
+  document.getElementById('cp_id').scrollIntoView();
+}
+async function guardarProducto(){
+  const id=document.getElementById('cp_id').value.trim();
+  const nombre=document.getElementById('cp_nombre').value.trim();
+  const venta=+document.getElementById('cp_venta').value||0;
+  const costo=+document.getElementById('cp_costo').value||0;
+  const descripcion=document.getElementById('cp_desc').value.trim();
+  let foto=document.getElementById('cp_foto').value.trim();
+  const ib=+document.getElementById('cp_ib').value||0;
+  const ir=+document.getElementById('cp_ir').value||0;
+  const ija=+document.getElementById('cp_ija').value||0;
+  const msg=document.getElementById('cp_msg');
+  msg.textContent='';
+  if(!id||!nombre){msg.textContent='Pon el ID y el nombre.';return;}
+  const slug=EDITANDO||nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  setSync('Guardando producto...');
+  try{
+    if(window.__fotoData){msg.textContent='Subiendo foto...';foto=await subirFoto(slug+'-'+Date.now()+'.jpg');}
+    const res=await api({clave:CLAVE,accion:EDITANDO?'editar_producto':'crear_producto',id,nombre,venta,costo,descripcion,foto,slug,ideal_buena:ib,ideal_regular:ir,ideal_baja:ija});
+    if(res.ok){EDITANDO=null;await bajar();renderCatalogo();msg.textContent='Producto guardado.';}
+    else if(res.error==='existe'){msg.textContent='Ese ID ya existe.';}
+    else{msg.textContent='No se pudo guardar.';}
+  }catch(e){msg.textContent=e&&e.message==='foto'?'No se pudo subir la foto.':'No se pudo conectar.';}
+  setSync('Sincronizado');
+}
+function fotoElegida(ev,prevId){
+  const f=ev.target.files&&ev.target.files[0]; if(!f)return;
+  const rd=new FileReader();
+  rd.onload=function(){
+    const img=new Image();
+    img.onload=function(){
+      const max=800; let w=img.width,h=img.height;
+      if(w>max||h>max){const k=Math.min(max/w,max/h);w=Math.round(w*k);h=Math.round(h*k);}
+      const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      window.__fotoData=cv.toDataURL('image/jpeg',0.8);
+      const prev=document.getElementById(prevId||'cp_foto_prev');
+      if(prev)prev.innerHTML=`<img src="${window.__fotoData}" style="width:80px;height:80px;object-fit:cover;border-radius:10px">`;
+    };
+    img.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+async function subirFoto(nombre,linkActual){
+  if(!window.__fotoData)return linkActual||((document.getElementById('cp_foto')||{}).value||'').trim();
+  const datos=window.__fotoData.split(',')[1];
+  const res=await api({clave:CLAVE,accion:'subir_foto',nombre:nombre,datos:datos,mime:'image/jpeg'});
+  if(!res.ok)throw new Error('foto');
+  window.__fotoData=null;
+  return res.url;
+}
+async function toggleProducto(slug,actual){
+  const nuevo=actual==='SI'?'NO':'SI';
+  if(!confirm('¿'+(nuevo==='SI'?'Reactivar':'Dar de baja')+' este producto?'))return;
+  const cp=CATALOGO.find(x=>x.slug===slug);
+  await api({clave:CLAVE,accion:'cambiar_producto_activo',id:cp?cp.id:slug,activo:nuevo});
+  await bajar(); renderCatalogo();
+}
+function pcTodas(){
+  const todas=document.getElementById('pc_todas').checked;
+  document.querySelectorAll('#pc_tiendas input').forEach(c=>c.checked=todas);
+}
+function renderPcProductos(){
+  const q=(document.getElementById('pc_buscar').value||'').trim().toLowerCase();
+  const marcados=new Set([...document.querySelectorAll('.pc_prod:checked')].map(c=>c.value));
+  const lista=PRODUCTOS.filter(p=>marcados.has(p.id)||(q&&(String(p.id).toLowerCase().includes(q)||p.nombre.toLowerCase().includes(q))));
+  document.getElementById('pc_productos').innerHTML=lista.length?lista.map(p=>`<label class="row"><input type="checkbox" class="pc_prod" value="${p.id}" ${marcados.has(p.id)?'checked':''}> <span>${p.nombre}</span></label>`).join(''):'<div class="sub">Escribe el nombre o el id del producto para buscarlo.</div>';
+}
+function renderPedidos(){
+  renderPcProductos();
+  if(!document.querySelectorAll('.pc_tienda').length){
+    document.getElementById('pc_tiendas').innerHTML=TIENDAS.map(t=>`<label class="row"><input type="checkbox" class="pc_tienda" value="${t.id}" checked> <span>${t.nombre}</span></label>`).join('');
+  }
+  const abiertos=PEDIDOS.filter(p=>p.estado==='abierto');
+  const el=document.getElementById('pc_lista');
+  if(!abiertos.length){el.innerHTML='<div class="sub">No hay pedidos abiertos.</div>';return;}
+  el.innerHTML=abiertos.map(p=>{
+    const prods=(p.productos||'').split(',').filter(Boolean);
+    const tiendas=(p.tiendas||'').split(',').filter(Boolean);
+    let totalFalta=0;
+    const filas=tiendas.map(tid=>{
+      const t=TIENDAS.find(x=>x.id===tid); if(!t)return '';
+      const celdas=prods.map(slug=>{
+        const pr=PRODUCTOS.find(x=>x.id===slug); if(!pr)return '';
+        const a=+t.actual[slug]||0, f=falta(a,t.ideal[slug]);
+        totalFalta+=f;
+        return `${pr.nombre}: tiene ${a}, faltan ${f}`;
+      }).join(' • ');
+      return `<div class="sub"><b>${t.nombre}</b> — ${celdas}</div>`;
+    }).join('');
+    return `<div class="card"><div class="storeTitle">📋 ${prods.map(slug=>{const pr=PRODUCTOS.find(x=>x.id===slug);return pr?pr.nombre:slug;}).join(', ')}</div><div class="sub">${p.fecha||''} • ${tiendas.length} tienda(s)</div>${filas}<div class="tot"><span>Total de faltantes</span><b>${totalFalta}</b></div><button class="btn grey" onclick="cerrarPedido('${p.id}')">Cerrar pedido</button></div>`;
+  }).join('');
+}
+function pedidoCard(p,conCerrar){
+  const prods=(p.productos||'').split(',').filter(Boolean);
+  const tiendas=(p.tiendas||'').split(',').filter(Boolean);
+  let totalFalta=0;
+  const filas=tiendas.map(tid=>{
+    const t=TIENDAS.find(x=>x.id===tid); if(!t)return '';
+    const celdas=prods.map(slug=>{
+      const pr=PRODUCTOS.find(x=>x.id===slug); if(!pr)return '';
+      const a=+t.actual[slug]||0, f=falta(a,t.ideal[slug]);
+      totalFalta+=f;
+      return `${pr.nombre}: tiene ${a}, faltan ${f}`;
+    }).join(' • ');
+    return `<div class="sub"><b>${t.nombre}</b> — ${celdas}</div>`;
+  }).join('');
+  return `<div class="card"><div class="storeTitle">📋 ${prods.map(slug=>{const pr=PRODUCTOS.find(x=>x.id===slug);return pr?pr.nombre:slug;}).join(', ')}</div><div class="sub">${p.fecha||''} • ${tiendas.length} tienda(s)</div>${filas}<div class="tot"><span>Total de faltantes</span><b>${totalFalta}</b></div>${conCerrar?`<button class="btn grey" onclick="cerrarPedido('${p.id}')">Cerrar pedido</button>`:''}</div>`;
+}
+function pedidosPorTiendaProducto(){
+  const porTienda={};
+  TIENDAS.forEach(t=>{porTienda[t.id]={};});
+  function entrada(tid,pid){
+    if(!porTienda[tid])porTienda[tid]={};
+    if(!porTienda[tid][pid])porTienda[tid][pid]={producto:pid,pide:0,tieneSolicitud:null,faltan:0,tiene:null,notas:[]};
+    return porTienda[tid][pid];
+  }
+  SOLICITUDES.filter(s=>s.estado==='activa').forEach(s=>{
+    solItems(s).forEach(it=>{
+      const e=entrada(s.tienda,it.producto);
+      e.pide+=+it.sugerido||0;
+      e.tieneSolicitud=+it.tengo||0;
+      if(it.nota)e.notas.push(String(it.nota));
+    });
+  });
+  PEDIDOS.filter(p=>p.estado==='abierto').forEach(p=>{
+    const prods=(p.productos||'').split(',').filter(Boolean);
+    (p.tiendas||'').split(',').filter(Boolean).forEach(tid=>{
+      const t=TIENDAS.find(x=>x.id===tid); if(!t)return;
+      prods.forEach(pid=>{
+        const av=t.actual[pid];
+        if(av===null||av===undefined)return;
+        const e=entrada(tid,pid);
+        e.tiene=+av||0;
+        e.faltan=Math.max(e.faltan,falta(e.tiene,t.ideal[pid]||0));
+      });
+    });
+  });
+  return porTienda;
+}
+function verPedidosTienda(tid){VP_VISTA=tid;renderVerPedidos();}
+function verCoincidenciasPedidos(){VP_VISTA='coincidencias';renderVerPedidos();}
+function renderVerPedidos(){
+  const el=document.getElementById('vp_lista');
+  const porTienda=pedidosPorTiendaProducto();
+  const coincidencias={};
+  Object.keys(porTienda).forEach(tid=>{
+    Object.values(porTienda[tid]).forEach(e=>{
+      if(e.pide>0||e.faltan>0){
+        if(!coincidencias[e.producto])coincidencias[e.producto]=[];
+        coincidencias[e.producto].push({tienda:tid,pide:e.pide,faltan:e.faltan,tiene:e.tiene,tieneSolicitud:e.tieneSolicitud,notas:e.notas});
+      }
+    });
+  });
+  const productosCoincidentes=Object.keys(coincidencias).filter(pid=>coincidencias[pid].length>=2);
+  let h='<div class="sub">Toca una tienda para ver lo que pide.</div>';
+  h+=TIENDAS.map(t=>{
+    const n=Object.values(porTienda[t.id]||{}).filter(e=>e.pide>0||e.faltan>0).length;
+    return `<button class="btn ${VP_VISTA===t.id?'green':'blue'}" onclick="verPedidosTienda('${t.id}')">🏬 ${t.nombre}${n?' ('+n+')':''}</button>`;
+  }).join('');
+  h+=`<button class="btn ${VP_VISTA==='coincidencias'?'green':'yellow'}" onclick="verCoincidenciasPedidos()">🔀 Coincidencias${productosCoincidentes.length?' ('+productosCoincidentes.length+')':''}</button>`;
+  if(VP_VISTA==='coincidencias'){
+    h+='<h3>🔀 Coincidencias</h3><div class="sub">Productos que piden o les faltan a 2 o más tiendas.</div>';
+    if(!productosCoincidentes.length){
+      h+='<div class="sub">No hay coincidencias.</div>';
+    }else{
+      h+=productosCoincidentes.map(pid=>{
+        const pr=PRODUCTOS.find(x=>x.id===pid);
+        const filas=coincidencias[pid].map(e=>{
+          const t=TIENDAS.find(x=>x.id===e.tienda);
+          const partes=[];
+          if(e.pide>0)partes.push('pide <b>'+e.pide+'</b>');
+          if(e.faltan>0)partes.push('faltan <b>'+e.faltan+'</b>');
+          return `<div class="row"><span>${t?t.nombre:e.tienda}${e.notas.length?`<br><span class="sub">Obs: ${e.notas.join(' • ')}</span>`:''}</span><span class="sub">${partes.join(' • ')}</span></div>`;
+        }).join('');
+        const totalPide=coincidencias[pid].reduce((a,e)=>a+e.pide,0);
+        const totalFaltan=coincidencias[pid].reduce((a,e)=>a+e.faltan,0);
+        return `<div class="card"><div class="storeTitle">${pr?pr.nombre:pid}</div><div class="sub">${coincidencias[pid].length} tiendas${totalPide?' • piden '+totalPide:''}${totalFaltan?' • faltan '+totalFaltan:''}</div>${filas}</div>`;
+      }).join('');
+    }
+  }else if(VP_VISTA){
+    const t=TIENDAS.find(x=>x.id===VP_VISTA);
+    if(t){
+      h+=`<h3>🏬 ${t.nombre}</h3>`;
+      const solAct=SOLICITUDES.filter(s=>s.tienda===t.id&&s.estado==='activa');
+      if(solAct.length){
+        h+='<div class="sub">Lo que solicitó la tienda:</div>'+solAct.map(s=>solicitudCard(s)).join('');
+      }
+      const abiertos=PEDIDOS.filter(p=>p.estado==='abierto'&&(p.tiendas||'').split(',').includes(t.id));
+      abiertos.forEach(p=>{
+        const prods=(p.productos||'').split(',').filter(Boolean);
+        const filas=prods.map(pid=>{
+          const pr=PRODUCTOS.find(x=>x.id===pid); if(!pr)return '';
+          const av=t.actual[pid];
+          if(av===null||av===undefined)return '';
+          const a=+av||0, f=falta(a,t.ideal[pid]||0);
+          if(f<=0)return '';
+          return `<div class="row"><span>${pr.nombre}</span><span class="sub">Tiene <b>${a}</b> • Faltan <b>${f}</b></span></div>`;
+        }).join('');
+        h+=`<div class="card"><div class="storeTitle">📋 Pedido abierto</div><div class="sub">${p.fecha||''}</div>${filas||'<div class="sub">Sin faltantes en este pedido.</div>'}<button class="btn grey" onclick="cerrarPedido('${p.id}')">Cerrar pedido</button></div>`;
+      });
+      if(!solAct.length&&!abiertos.length){
+        h+='<div class="sub">Esta tienda no ha solicitado nada.</div>';
+      }
+    }
+  }
+  el.innerHTML=h;
+}
+function solItems(s){if(Array.isArray(s.items))return s.items;try{return JSON.parse(s.items||'[]');}catch(e){return[];}}
+function filtrarAviso(){
+  const q=(document.getElementById('av_buscar').value||'').trim().toLowerCase();
+  document.querySelectorAll('.av_row').forEach(r=>{
+    const marc=r.querySelector('.av_prod').checked;
+    r.style.display=(marc||(q&&r.dataset.nombre.includes(q)))?'':'none';
+  });
+}
+function llenarAvisoRows(tid){
+  const t=TIENDAS.find(x=>x.id===tid); if(!t)return;
+  const ciego=SESION&&SESION.clase!=='adm';
+  document.getElementById('avisoRows').innerHTML=PRODUCTOS.map(p=>{
+    const av=t.actual[p.id];
+    const a=(av===null||av===undefined)?null:(+av||0), f=a===null?null:falta(a,t.ideal[p.id]);
+    return `<div class="av_row" data-nombre="${(p.nombre+' '+p.id).toLowerCase()}" style="padding:10px 0;border-bottom:1px solid #333"><label style="display:block;margin-bottom:8px"><input type="checkbox" class="av_prod" value="${p.id}"> ${p.nombre}</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="sub">Tengo<input class="num" type="number" min="0" inputmode="numeric" id="av_tengo_${p.id}" value="${ciego?'':(a===null?'':a)}" style="display:block;width:100%;box-sizing:border-box;margin-top:4px"></label><label class="sub">Sugiero que me manden<input class="num" type="number" min="0" inputmode="numeric" id="av_sug_${p.id}" value="${ciego?'':(f===null?'':f)}" style="display:block;width:100%;box-sizing:border-box;margin-top:4px"></label></div></div>`;
+  }).join('');
+  filtrarAviso();
+}
+function mostrarAviso(tid){
+  AVISO_ABIERTO_TIENDA=tid;
+  renderEnc(tid);
+  window.scrollTo(0,0);
+}
+function cerrarAviso(tid){
+  AVISO_ABIERTO_TIENDA=null;
+  renderEnc(tid);
+}
+async function enviarAviso(tid){
+  const items=[...document.querySelectorAll('.av_prod:checked')].map(c=>{
+    const p=c.value;
+    return {producto:p,tengo:Math.max(0,parseInt((document.getElementById('av_tengo_'+p)||{}).value)||0),sugerido:Math.max(0,parseInt((document.getElementById('av_sug_'+p)||{}).value)||0)};
+  });
+  const msg=document.getElementById('aviso_msg'); msg.textContent='';
+  if(!items.length){msg.textContent='Marca al menos un producto.';return;}
+  const res=await api({clave:CLAVE,accion:'crear_solicitud',tienda:tid,items:items});
+  if(res&&res.ok){
+    await sincronizar();
+    if(res.id&&!SOLICITUDES.some(s=>s.id===res.id)){
+      SOLICITUDES.push({id:res.id,fecha:fechaHoy(),tienda:tid,items:JSON.stringify(items),estado:'activa',actualizado:Date.now()});
+    }
+    AVISO_ABIERTO_TIENDA=null;
+    renderEnc(tid);
+    const lista=document.getElementById('solicitadoLista');
+    if(lista&&lista.scrollIntoView)lista.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  else{msg.textContent='No se pudo enviar el aviso.';}
+}
+function solicitudCard(s){
+  const ti=TIENDAS.find(x=>x.id===s.tienda);
+  const items=solItems(s).map(it=>{const pr=PRODUCTOS.find(x=>x.id===it.producto);return `<div class="row"><span>${pr?pr.nombre:it.producto}${it.nota?`<br><span class="sub">Obs: ${it.nota}</span>`:''}</span><span class="sub">Tiene <b>${it.tengo}</b> • Pide <b>${it.sugerido}</b></span></div>`;}).join('');
+  return `<div class="card"><div class="storeTitle">📣 ${ti?ti.nombre:s.tienda}</div><div class="sub">${s.fecha||''}</div><div>${items}</div>${s.estado==='activa'?`<button class="btn green" onclick="atenderSolicitud('${s.id}')">✅ Atender (ya le mandé el producto)</button> <button class="btn grey" onclick="declinarSolicitud('${s.id}')">❌ Declinar</button>`:''}</div>`;
+}
+async function atenderSolicitud(id){
+  const res=await api({clave:CLAVE,accion:'atender_solicitud',id:id});
+  if(res&&res.ok){await sincronizar();renderVerPedidos();}
+}
+async function declinarSolicitud(id){
+  const res=await api({clave:CLAVE,accion:'declinar_solicitud',id:id});
+  if(res&&res.ok){await sincronizar();renderVerPedidos();}
+}
+async function crearPedido(){
+  const prods=[...document.querySelectorAll('.pc_prod:checked')].map(c=>c.value);
+  const tiendas=[...document.querySelectorAll('.pc_tienda:checked')].map(c=>c.value);
+  const msg=document.getElementById('pc_msg'); msg.textContent='';
+  if(!prods.length){msg.textContent='Elige al menos un producto.';return;}
+  if(!tiendas.length){msg.textContent='Elige al menos una tienda.';return;}
+  const res=await api({clave:CLAVE,accion:'crear_pedido_conteo',productos:prods,tiendas:tiendas});
+  if(res&&res.ok){msg.textContent='Pedido de conteo y cantidad enviado a las tiendas.';await sincronizar();renderPedidos();}
+  else{msg.textContent='No se pudo crear el pedido.';}
+}
+async function cerrarPedido(id){
+  const res=await api({clave:CLAVE,accion:'cerrar_pedido_conteo',id:id});
+  if(res&&res.ok){await sincronizar();renderPedidos();renderVerPedidos();}
+}
+function renderIncidencias(){
+  const abiertas=INCIDENCIAS.filter(i=>i.estado==='abierta');
+  document.getElementById('incView').innerHTML=abiertas.length?abiertas.map(i=>{
+    const ti=TIENDAS.find(x=>x.id===i.tienda);
+    const p=PRODUCTOS.find(x=>x.id===i.producto);
+    return `<div class="card"><div class="row"><span>${ti?ti.nombre:i.tienda} • ${p?p.nombre:i.producto} • <b>${i.tipo}</b><br><span class="sub">${i.fecha}${i.nota?' • '+i.nota:''}</span></span></div></div>`;
+  }).join(''):'<div class="card">No hay incidencias abiertas.</div>';
+}
+// ---- REPARTO POR PRODUCTO (rediseño 05/12) ----
+// La ventana es por producto: se ingresa un producto (ID o nombre), aparece
+// su foto del catálogo, y abajo se agrupan los pedidos de las tiendas que lo
+// necesitan. Se manda uno por uno para que las tiendas vayan trabajando.
+let REP_PROD='';            // slug del producto elegido ('' = ninguno)
+let REP_MANDADOS=[];        // [{pid,nombre,total,tiendas,fecha}] enviados en esta sesión
+let REP_EXTRA=new Set();    // (compat) productos marcados; lo usa guardarBodega
+let REP_AGREGAR=false;      // panel para agregar lo comprado a bodega
+let REP_AGREGAR_Q='';       // búsqueda dentro del panel Agregar producto
+let REP_AGREGAR_PROD='';    // slug existente elegido para cargar compra
+let REP_AGREGAR_NUEVO=false;// formulario de producto nuevo dentro del panel
+let REP_AGREGAR_MSG='';     // mensaje del panel Agregar producto
+let REP_AGREGAR_GUARDANDO=false;
+function asignadoTotal(pid){
+  let s=0;
+  REPARTOS.forEach(r=>{if(['enviado','observado','revision_ofc'].indexOf(r.estado)>=0)repItems(r).forEach(it=>{if(it.producto===pid)s+=+it.cantidad||0;});});
+  return s;
+}
+function buscarRepartoProd(){
+  const q=(document.getElementById('repprod_buscar').value||'').trim().toLowerCase();
+  const box=document.getElementById('repprod_coinc');
+  if(!box)return;
+  if(!q){box.innerHTML='';return;}
+  const ms=PRODUCTOS.filter(p=>(p.nombre+' '+p.id+' '+(p.codigo||'')).toLowerCase().includes(q));
+  if(!ms.length){box.innerHTML='<div class="sub">Sin resultados.</div>';return;}
+  box.innerHTML=ms.slice(0,8).map(p=>`<div class="card" style="cursor:pointer" onclick="elegirRepartoProd('${p.id}')"><div class="row"><span><span class="prod">${p.nombre}</span><br><span class="sub">ID ${p.codigo||p.id} • Venta ${fmt(p.venta)}</span></span></div></div>`).join('');
+}
+function elegirRepartoProd(pid){REP_PROD=pid;renderReparto();}
+function limpiarRepartoProd(){REP_PROD='';renderReparto();}
+function actualizarTotalRepartoProd(){
+  const el=document.getElementById('repprod_total'); if(!el)return;
+  let s=0;
+  document.querySelectorAll('[id^="repprod_cant_"]').forEach(i=>{s+=Math.max(0,parseInt(i.value)||0);});
+  el.textContent='Total a mandar: '+s+' piezas';
+}
+async function guardarBodega(pid,v){
+  const total=Math.max(0,parseInt(v)||0);
+  REP_EXTRA.add(pid);
+  BODEGA[pid]=total;
+  try{await api({clave:CLAVE,accion:'guardar_bodega',producto:pid,total});}catch(e){}
+  const ped=pedidoDe(pid), rest=total-ped;
+  const el=document.getElementById('rep_ind_'+pid);
+  if(el)el.innerHTML=`Pidieron todas las tiendas: <b>${ped}</b> • Restante indicador: <b style="${rest<0?'color:#ff8a80':''}">${rest}</b>`;
+}
+function escAttr(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+function fmtPrecio(n){return '$'+Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:0,maximumFractionDigits:2});}
+function slugDesdeNombre(nombre){return nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
+function abrirAgregarProducto(){
+  REP_AGREGAR=true; REP_AGREGAR_MSG='';
+  renderAgregarProducto();
+  const b=document.getElementById('ap_buscar'); if(b)b.focus();
+}
+function cerrarAgregarProducto(){
+  REP_AGREGAR=false; REP_AGREGAR_Q=''; REP_AGREGAR_PROD=''; REP_AGREGAR_NUEVO=false; REP_AGREGAR_MSG=''; window.__fotoData=null;
+  renderAgregarProducto();
+}
+function buscarAgregarProd(){
+  REP_AGREGAR_Q=document.getElementById('ap_buscar').value||'';
+  REP_AGREGAR_MSG='';
+  renderAgregarResultados();
+}
+function renderAgregarResultados(){
+  const box=document.getElementById('ap_coinc'); if(!box)return;
+  if(REP_AGREGAR_PROD||REP_AGREGAR_NUEVO){box.innerHTML='';return;}
+  const q=REP_AGREGAR_Q.trim().toLowerCase();
+  if(!q){box.innerHTML='<div class="sub">Escribe el ID o el nombre del producto que compraste.</div>';return;}
+  const ms=PRODUCTOS.filter(p=>(p.nombre+' '+p.id+' '+(p.codigo||'')).toLowerCase().includes(q));
+  const exacto=PRODUCTOS.some(p=>String(p.codigo||'').toLowerCase()===q||String(p.id).toLowerCase()===q);
+  let h=ms.slice(0,8).map(p=>`<div class="card" style="cursor:pointer" onclick="elegirAgregarProd('${p.id}')"><div class="row"><span><span class="prod">${p.nombre}</span><br><span class="sub">ID ${p.codigo||p.id} • Venta ${fmt(p.venta)} • Precio de compra ${fmtPrecio(p.costo||0)} • En bodega ${+BODEGA[p.id]||0}</span></span><span class="sub">Elegir</span></div></div>`).join('');
+  if(!ms.length)h+='<div class="sub">No está en el catálogo.</div>';
+  if(!exacto)h+=`<button class="btn blue" onclick="nuevoAgregarProd()">➕ Es producto nuevo</button>`;
+  box.innerHTML=h;
+}
+function elegirAgregarProd(pid){REP_AGREGAR_PROD=pid;REP_AGREGAR_NUEVO=false;REP_AGREGAR_MSG='';window.__fotoData=null;renderAgregarProducto();}
+function nuevoAgregarProd(){REP_AGREGAR_PROD='';REP_AGREGAR_NUEVO=true;REP_AGREGAR_MSG='';window.__fotoData=null;renderAgregarProducto();}
+function volverBuscarAgregar(){REP_AGREGAR_PROD='';REP_AGREGAR_NUEVO=false;REP_AGREGAR_MSG='';window.__fotoData=null;renderAgregarProducto();const b=document.getElementById('ap_buscar');if(b)b.focus();}
+function renderAgregarProducto(){
+  const panel=document.getElementById('repAgregarPanel'); if(!panel)return;
+  if(!REP_AGREGAR){panel.innerHTML='';return;}
+  let h=`<div class="card"><div class="row"><span class="storeTitle">➕ Agregar producto</span><button class="btn grey" style="width:auto;padding:8px 12px;margin:0" onclick="cerrarAgregarProducto()">✕ Cerrar</button></div>`;
+  const p=REP_AGREGAR_PROD?PRODUCTOS.find(x=>x.id===REP_AGREGAR_PROD):null;
+  if(!p&&!REP_AGREGAR_NUEVO){
+    h+=`<div class="sub">Busca por ID o nombre lo que compraste. Si ya existe, solo pones cantidad y precio de compra.</div>
+    <input id="ap_buscar" class="field" placeholder="ID o nombre del producto..." value="${escAttr(REP_AGREGAR_Q)}" oninput="buscarAgregarProd()">
+    <div id="ap_coinc"></div>`;
+  }else if(p){
+    const foto=p.foto?`<img src="${p.foto}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none" onerror="this.style.display='none'">`:'';
+    h+=`<div class="row"><span style="display:flex;gap:10px;align-items:center">${foto}<span><span class="prod">${p.nombre}</span><br><span class="sub">ID ${p.codigo||p.id} • En bodega ${+BODEGA[p.id]||0}</span></span></span></div>
+    <div class="sub">Cantidad comprada</div>
+    <input id="ap_cantidad" class="field" type="number" min="1" step="1" inputmode="numeric" placeholder="Cantidad comprada">
+    <div class="sub">Precio de compra</div>
+    <input id="ap_precio" class="field" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Precio de compra" value="${+p.costo||''}">
+    <div class="sub">Ya viene el último precio. Edítalo solo si cambió.</div>
+    <button class="btn green" id="ap_guardar" onclick="guardarCompraExistente()">Agregar a bodega</button>
+    <button class="btn grey" onclick="volverBuscarAgregar()">Cambiar producto</button>
+    <div id="ap_msg" class="sub" style="color:#f9ab00;text-align:center">${REP_AGREGAR_MSG}</div>`;
+  }else if(REP_AGREGAR_NUEVO){
+    const q=REP_AGREGAR_Q.trim();
+    const idPref=(/\d/.test(q)&&!/\s/.test(q))?q:'';
+    h+=`<div class="storeTitle">Producto nuevo</div>
+    <div class="sub">ID del producto</div>
+    <input id="apn_id" class="field" placeholder="ID del producto (ej. 14260)" value="${escAttr(idPref)}">
+    <div class="sub">Nombre</div>
+    <input id="apn_nombre" class="field" placeholder="Nombre">
+    <div class="sub">Precio de venta</div>
+    <input id="apn_venta" class="field" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Precio de venta">
+    <div class="sub">Precio de compra</div>
+    <input id="apn_precio" class="field" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Precio de compra">
+    <div class="sub">Cantidad comprada</div>
+    <input id="apn_cantidad" class="field" type="number" min="1" step="1" inputmode="numeric" placeholder="Cantidad comprada">
+    <div class="sub">Descripción</div>
+    <input id="apn_desc" class="field" placeholder="Descripción">
+    <button type="button" class="btn blue" onclick="document.getElementById('apn_foto_file').click()">📷 Subir foto</button>
+    <input type="file" id="apn_foto_file" accept="image/*" hidden onchange="fotoElegida(event,'apn_foto_prev')">
+    <input id="apn_foto" class="field" placeholder="Link de la foto (opcional)" style="display:none">
+    <div id="apn_foto_prev" style="margin-top:6px"></div>
+    <div class="row"><span class="sub">Ideal Buena</span><input id="apn_ib" class="num" type="number" min="0" value="0"></div>
+    <div class="row"><span class="sub">Ideal Regular</span><input id="apn_ir" class="num" type="number" min="0" value="0"></div>
+    <div class="row"><span class="sub">Ideal Baja</span><input id="apn_ija" class="num" type="number" min="0" value="0"></div>
+    <button class="btn green" id="apn_guardar" onclick="guardarCompraNueva()">Crear producto y agregar a bodega</button>
+    <button class="btn grey" onclick="volverBuscarAgregar()">Cambiar producto</button>
+    <div id="apn_msg" class="sub" style="color:#f9ab00;text-align:center">${REP_AGREGAR_MSG}</div>`;
+  }
+  h+='</div>';
+  panel.innerHTML=h;
+  renderAgregarResultados();
+}
+function bloquearGuardarAgregar(id,bloquear,texto){
+  const b=document.getElementById(id);
+  if(b){b.disabled=bloquear;if(texto)b.textContent=texto;}
+}
+async function guardarCompraExistente(){
+  if(REP_AGREGAR_GUARDANDO)return;
+  const p=PRODUCTOS.find(x=>x.id===REP_AGREGAR_PROD);
+  const msg=document.getElementById('ap_msg');
+  if(msg)msg.textContent='';
+  if(!p){if(msg)msg.textContent='Elige el producto otra vez.';return;}
+  const cantidad=parseInt(document.getElementById('ap_cantidad').value,10);
+  const precio=parseFloat(document.getElementById('ap_precio').value);
+  if(!Number.isInteger(cantidad)||cantidad<=0){if(msg)msg.textContent='Pon la cantidad comprada.';return;}
+  if(!(precio>0)){if(msg)msg.textContent='Pon el precio de compra.';return;}
+  const cp=CATALOGO.find(x=>x.slug===p.id);
+  const precioAnterior=+p.costo||0;
+  if(precio!==precioAnterior&&!cp){if(msg)msg.textContent='Espera a que sincronice el catálogo para guardar el precio nuevo.';return;}
+  REP_AGREGAR_GUARDANDO=true;
+  bloquearGuardarAgregar('ap_guardar',true,'Guardando...');
+  try{
+    const total=(+BODEGA[p.id]||0)+cantidad;
+    const resB=await api({clave:CLAVE,accion:'guardar_bodega',producto:p.id,total});
+    if(!resB||!resB.ok)throw new Error('bodega');
+    BODEGA[p.id]=total;
+    let precioGuardado=true;
+    if(precio!==precioAnterior){
+      try{
+        const resP=await api({clave:CLAVE,accion:'editar_producto',id:cp.id,nombre:cp.nombre,venta:+cp.venta||0,costo:precio,descripcion:cp.descripcion||'',foto:cp.foto||'',slug:cp.slug,ideal_buena:+cp.ideal_buena||0,ideal_regular:+cp.ideal_regular||0,ideal_baja:+cp.ideal_baja||0});
+        precioGuardado=!!(resP&&resP.ok);
+      }catch(e){precioGuardado=false;}
+      if(precioGuardado){p.costo=precio;cp.costo=precio;}
+    }
+    REP_PROD=p.id;
+    REP_AGREGAR=false;REP_AGREGAR_Q='';REP_AGREGAR_PROD='';REP_AGREGAR_NUEVO=false;REP_AGREGAR_MSG='';REP_AGREGAR_GUARDANDO=false;
+    await sincronizar();renderReparto();
+    const disp=Math.max(0,(+BODEGA[p.id]||0)-asignadoTotal(p.id));
+    alert('Agregado a bodega: '+p.nombre+' — '+cantidad+' piezas a '+fmtPrecio(precio)+' de compra. Disponible: '+disp+'.'+(precioGuardado?'':' La cantidad sí entró, pero no se pudo guardar el precio nuevo.'));
+  }catch(e){
+    REP_AGREGAR_GUARDANDO=false;
+    bloquearGuardarAgregar('ap_guardar',false,'Agregar a bodega');
+    if(msg)msg.textContent='No se pudo agregar a bodega. Revisa tu conexión e inténtalo otra vez.';
+  }
+}
+async function guardarCompraNueva(){
+  if(REP_AGREGAR_GUARDANDO)return;
+  const msg=document.getElementById('apn_msg');
+  if(msg)msg.textContent='';
+  const id=document.getElementById('apn_id').value.trim();
+  const nombre=document.getElementById('apn_nombre').value.trim();
+  const venta=parseFloat(document.getElementById('apn_venta').value)||0;
+  const precio=parseFloat(document.getElementById('apn_precio').value);
+  const cantidad=parseInt(document.getElementById('apn_cantidad').value,10);
+  const descripcion=document.getElementById('apn_desc').value.trim();
+  let foto=document.getElementById('apn_foto').value.trim();
+  const ib=parseInt(document.getElementById('apn_ib').value,10)||0;
+  const ir=parseInt(document.getElementById('apn_ir').value,10)||0;
+  const ija=parseInt(document.getElementById('apn_ija').value,10)||0;
+  if(!id||!nombre){if(msg)msg.textContent='Pon el ID y el nombre.';return;}
+  if(!Number.isInteger(cantidad)||cantidad<=0){if(msg)msg.textContent='Pon la cantidad comprada.';return;}
+  if(!(precio>0)){if(msg)msg.textContent='Pon el precio de compra.';return;}
+  const slug=slugDesdeNombre(nombre);
+  if(!slug){if(msg)msg.textContent='Pon un nombre válido.';return;}
+  if(CATALOGO.some(cp=>String(cp.id)===id||cp.slug===slug)||PRODUCTOS.some(p=>String(p.codigo||'')===id||p.id===slug)){
+    if(msg)msg.textContent='Ese producto ya existe. Búscalo y agrégalo como existente.';return;
+  }
+  REP_AGREGAR_GUARDANDO=true;
+  bloquearGuardarAgregar('apn_guardar',true,'Guardando...');
+  try{
+    if(window.__fotoData){if(msg)msg.textContent='Subiendo foto...';foto=await subirFoto(slug+'-'+Date.now()+'.jpg',foto);}
+    const res=await api({clave:CLAVE,accion:'crear_producto',id,nombre,venta,costo:precio,descripcion,foto,slug,ideal_buena:ib,ideal_regular:ir,ideal_baja:ija});
+    if(!res||!res.ok){
+      REP_AGREGAR_GUARDANDO=false;
+      bloquearGuardarAgregar('apn_guardar',false,'Crear producto y agregar a bodega');
+      if(msg)msg.textContent=res&&res.error==='existe'?'Ese ID ya existe. Búscalo y agrégalo como existente.':'No se pudo crear el producto.';
+      return;
+    }
+    const total=(+BODEGA[slug]||0)+cantidad;
+    let resB=null;
+    try{resB=await api({clave:CLAVE,accion:'guardar_bodega',producto:slug,total});}catch(e){resB=null;}
+    if(!resB||!resB.ok){
+      REP_AGREGAR_NUEVO=false;REP_AGREGAR_PROD=slug;REP_AGREGAR_MSG='El producto se creó, pero no entró la cantidad a bodega. Ponla aquí otra vez.';REP_AGREGAR_GUARDANDO=false;window.__fotoData=null;
+      await sincronizar();renderReparto();
+      return;
+    }
+    BODEGA[slug]=total;
+    REP_PROD=slug;
+    REP_AGREGAR=false;REP_AGREGAR_Q='';REP_AGREGAR_PROD='';REP_AGREGAR_NUEVO=false;REP_AGREGAR_MSG='';REP_AGREGAR_GUARDANDO=false;window.__fotoData=null;
+    await sincronizar();renderReparto();
+    const disp=Math.max(0,(+BODEGA[slug]||0)-asignadoTotal(slug));
+    alert('Producto creado y agregado a bodega: '+nombre+' — '+cantidad+' piezas a '+fmtPrecio(precio)+' de compra. Disponible: '+disp+'.');
+  }catch(e){
+    REP_AGREGAR_GUARDANDO=false;
+    bloquearGuardarAgregar('apn_guardar',false,'Crear producto y agregar a bodega');
+    if(msg)msg.textContent=e&&e.message==='foto'?'No se pudo subir la foto.':'No se pudo guardar. Si el producto ya se creó, búscalo como existente.';
+  }
+}
+function tiendasPendientesConteo(pid){
+  const yaPedidas=new Set();
+  PEDIDOS.filter(p=>p.estado==='abierto'&&(p.productos||'').split(',').includes(pid))
+    .forEach(p=>(p.tiendas||'').split(',').filter(Boolean).forEach(tid=>yaPedidas.add(tid)));
+  return TIENDAS.filter(t=>!yaPedidas.has(t.id));
+}
+async function pedirConteoProducto(){
+  if(REP_PEDIR_GUARDANDO)return;
+  const p=PRODUCTOS.find(x=>x.id===REP_PROD);
+  const msg=document.getElementById('rep_pedir_msg');
+  if(msg)msg.textContent='';
+  if(!p){if(msg)msg.textContent='Primero busca el producto.';return;}
+  const tiendas=tiendasPendientesConteo(p.id);
+  if(!tiendas.length){if(msg)msg.textContent='Ya se pidió conteo y pedido de este producto a todas las tiendas.';return;}
+  REP_PEDIR_GUARDANDO=true;
+  const btn=document.getElementById('rep_pedir_conteo_btn');
+  if(btn){btn.disabled=true;btn.textContent='Enviando pedido...';}
+  let res=null;
+  try{
+    res=await api({clave:CLAVE,accion:'crear_pedido_conteo',productos:[p.id],tiendas:tiendas.map(t=>t.id)});
+  }catch(e){res=null;}
+  REP_PEDIR_GUARDANDO=false;
+  if(!res||!res.ok){
+    if(btn){btn.disabled=false;btn.textContent='📋 Pedir conteo y pedido a las tiendas';}
+    if(msg)msg.textContent='No se pudo enviar el pedido. Revisa tu conexión e inténtalo otra vez.';
+    return;
+  }
+  await sincronizar();
+  renderReparto();
+  alert('Pedido enviado: '+tiendas.length+' tienda(s) deben contar '+p.nombre+' y poner cuánto piden.');
+}
+async function renderReparto(){
+  if(!SESION||SESION.clase!=='adm')return;
+  let h=`<div class="card"><div class="storeTitle">📦 Repartir productos</div><div class="sub">Por producto — las tiendas se agrupan abajo. Manda uno por uno para que las tiendas vayan trabajando.</div></div>`;
+  h+=`<button class="btn green" onclick="abrirAgregarProducto()">➕ Agregar producto</button><div id="repAgregarPanel"></div>`;
+  h+=`<input id="repprod_buscar" class="field" placeholder="ID o nombre del producto..." oninput="buscarRepartoProd()">`;
+  h+=`<div id="repprod_coinc"></div>`;
+  const p=REP_PROD?PRODUCTOS.find(x=>x.id===REP_PROD):null;
+  if(p){
+    const tiendasPendientes=tiendasPendientesConteo(p.id);
+    const yaPedido=!tiendasPendientes.length;
+    h+=`<button class="btn blue" id="rep_pedir_conteo_btn" onclick="pedirConteoProducto()" ${yaPedido?'disabled style="opacity:.65"':''}>${yaPedido?'📋 Conteo y pedido ya solicitado':'📋 Pedir conteo y pedido a las tiendas'}</button><div id="rep_pedir_msg" class="sub" style="text-align:center"></div>`;
+  }else{
+    h+=`<button class="btn blue" disabled style="opacity:.65">📋 Pedir conteo y pedido a las tiendas</button><div class="sub" style="text-align:center">Primero busca el producto.</div>`;
+  }
+  h+=`<div class="card"><div class="sub"><b>Indicación a las tiendas:</b> Cuenta cuánto tienes y envía cuánto crees que necesitas. Si es pedido especial o hay algo del negocio que oficina deba saber, escríbelo en la observación. 0 = no enviar.</div></div>`;
+  if(p){
+    const stock=+BODEGA[p.id]||0, asig=asignadoTotal(p.id), dispT=Math.max(0,stock-asig);
+    const foto=p.foto?`<img src="${p.foto}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none" onerror="this.style.display='none'">`:'';
+    h+=`<div class="card"><div class="row"><span style="display:flex;gap:10px;align-items:center">${foto}<span><span class="prod">${p.nombre}</span><br><span class="sub">ID ${p.codigo||p.id} • Venta <b>${fmt(p.venta)}</b><br>En bodega: <b>${stock}</b> • Disponible: <b>${dispT}</b></span></span></span><span><button class="btn grey" onclick="limpiarRepartoProd()">✕ Cambiar</button></span></div></div>`;
+    h+=`<h3>Pedidos de las tiendas — ${p.nombre}</h3>`;
+    const pedidoTiendas=new Set();
+    PEDIDOS.filter(pp=>pp.estado==='abierto'&&(pp.productos||'').split(',').includes(p.id))
+      .forEach(pp=>(pp.tiendas||'').split(',').filter(Boolean).forEach(tid=>pedidoTiendas.add(tid)));
+    let hay=false;
+    TIENDAS.forEach(t=>{
+      const a=+t.actual[p.id]||0, i=t.ideal[p.id], f=falta(a,i), detalle=solicitudDetalleDe(t.id,p.id), sug=detalle?detalle.total:null;
+      const rep=repartoAbierto(t.id);
+      let enRep=0; if(rep)repItems(rep).forEach(it=>{if(it.producto===p.id)enRep=+it.cantidad||0;});
+      if(!(f>0||sug!==null||enRep>0||pedidoTiendas.has(t.id)))return;
+      hay=true;
+      const disp=disponiblePara(t.id,p.id);
+      const pref=enRep>0?enRep:Math.min(sug!==null?sug:f, disp);
+      const estadoPedido=detalle?(sug>0?` • Pedido de la tienda: <b>${sug}</b>`:' • Pedido de la tienda: <b>No enviar</b>'):(pedidoTiendas.has(t.id)?' • Pedido de la tienda: <b>pendiente</b>':'');
+      const obs=detalle&&detalle.notas.length?`<br><span class="sub">Obs: ${escAttr(detalle.notas.join(' • '))}</span>`:'';
+      h+=`<div class="card"><div class="row"><span><span class="prod">${t.nombre}</span><br><span class="sub">Tiene ${a} • Falta <b>${f}</b>${estadoPedido}${enRep>0?` • Ya en reparto: ${enRep}`:''}</span>${obs}</span><span class="sub">A mandar <input class="num" type="number" min="0" max="${disp}" inputmode="numeric" id="repprod_cant_${t.id}" value="${pref}" oninput="actualizarTotalRepartoProd()" onchange="if(+this.value>${disp})this.value=${disp};if(+this.value<0)this.value=0;actualizarTotalRepartoProd()"></span></div></div>`;
+    });
+    if(!hay)h+=`<div class="sub">Ninguna tienda pidió ni necesita este producto por ahora.</div>`;
+    h+=`<div class="sub" id="repprod_total" style="text-align:center">Total a mandar: 0 piezas</div>`;
+    h+=`<button class="btn green" onclick="enviarRepartoProd()">📦 Mandar a las tiendas</button> <button class="btn grey" onclick="limpiarRepartoProd()">Cancelar</button>`;
+    h+=`<div id="repprod_msg" class="sub" style="text-align:center"></div>`;
+  }
+  if(REP_MANDADOS.length){
+    h+=`<h3>Ya mandados</h3>`+REP_MANDADOS.map(m=>`<div class="card"><div class="row"><span><span class="prod">${m.nombre}</span><br><span class="sub">${m.fecha}</span></span><span><b>${m.total} pzs a ${m.tiendas} tienda(s)</b></span></div></div>`).join('');
+  }
+  document.getElementById('repFormView').innerHTML=h;
+  if(REP_AGREGAR)renderAgregarProducto();
+  if(p)actualizarTotalRepartoProd();
+}
+async function enviarRepartoProd(){
+  const msg=document.getElementById('repprod_msg'); if(msg)msg.textContent='';
+  const p=PRODUCTOS.find(x=>x.id===REP_PROD); if(!p)return;
+  const dispT=Math.max(0,(+BODEGA[p.id]||0)-asignadoTotal(p.id));
+  let restante=dispT, enviados=[], fallos=[];
+  for(const t of TIENDAS){
+    const el=document.getElementById('repprod_cant_'+t.id);
+    let c=Math.max(0,parseInt(el?el.value:0)||0);
+    if(c<=0)continue;
+    if(c>restante)c=restante;
+    if(c<=0)continue;
+    restante-=c;
+    const rep=repartoAbierto(t.id);
+    let items;
+    if(rep){items=repItems(rep).filter(it=>it.producto!==p.id); items.push({producto:p.id,cantidad:c});}
+    else{items=[{producto:p.id,cantidad:c}];}
+    const res=await api({clave:CLAVE,accion:rep?'editar_reparto':'crear_reparto',id:rep?rep.id:undefined,tienda:t.id,items});
+    if(res&&res.ok)enviados.push({tienda:t.nombre,cantidad:c});
+    else fallos.push(t.nombre);
+  }
+  if(!enviados.length){if(msg)msg.textContent='Pon al menos una cantidad mayor a 0 (y revisa lo disponible en bodega).';return;}
+  const total=enviados.reduce((s,e)=>s+e.cantidad,0);
+  REP_MANDADOS.unshift({pid:p.id,nombre:p.nombre,total,tiendas:enviados.length,fecha:fechaHoy()});
+  REP_PROD='';
+  await sincronizar();
+  renderReparto();
+  alert('Mandado: '+p.nombre+' — '+total+' piezas a '+enviados.length+' tienda(s)'+(fallos.length?' (no se pudo: '+fallos.join(', ')+')':'')+'. Las tiendas lo verán en su app.');
+}
+async function verificarRepartoOK(rid,tid){
+  const res=await api({clave:CLAVE,accion:'verificar_reparto',id:rid,ok:true});
+  if(res&&res.ok){
+    const t=TIENDAS.find(x=>x.id===tid);
+    (res.aceptados||[]).forEach(it=>{t.actual[it.producto]=(+t.actual[it.producto]||0)+(+it.cantidad||0);t.actualizado[it.producto]=Date.now();});
+    const resurtidos=new Set((res.aceptados||[]).map(it=>it.producto));
+    const porCerrar=SOLICITUDES.filter(s=>s.tienda===tid&&s.estado==='activa'&&solItems(s).length&&solItems(s).every(it=>resurtidos.has(it.producto)));
+    for(const s of porCerrar){
+      try{await api({clave:CLAVE,accion:'atender_solicitud',id:s.id});}catch(e){}
+    }
+    save(); await subir(); await sincronizar();
+    alert('Reparto aceptado. Las piezas se sumaron al conteo de '+t.nombre+'.');
+    renderReparto();
+  }
+}
+async function responderRepartoOK(rid,tid){
+  const res=await api({clave:CLAVE,accion:'responder_reparto',id:rid,tienda:tid,ok:true});
+  if(res&&res.ok){await sincronizar();renderEnc(tid);}
+}
+function mostrarCorreccionReparto(rid){
+  document.getElementById('rep_corr_'+rid).classList.remove('hidden');
+}
+async function enviarCorreccionReparto(rid,tid){
+  const rep=REPARTOS.find(r=>r.id===rid); if(!rep)return;
+  const items=repItems(rep).map(it=>{
+    const el=document.getElementById('rep_rec_'+rid+'_'+it.producto);
+    return {producto:it.producto,cantidad:Math.max(0,parseInt(el?el.value:0)||0)};
+  });
+  const res=await api({clave:CLAVE,accion:'responder_reparto',id:rid,tienda:tid,ok:false,items});
+  if(res&&res.ok){await sincronizar();renderEnc(tid);}
+}
+load();
+SESION=getSesion();
+if(SESION){entrarPorRol();sincronizar();}else{show('login');}
+</script>
+</body>
+</html>
